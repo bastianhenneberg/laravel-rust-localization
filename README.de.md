@@ -1,0 +1,364 @@
+# Laravel Rust Localization
+
+Jeder Ordner unter `lang/` mit Übersetzungsdateien ist eine Sprache, die deine Anwendung anbietet. Besucher bekommen die, nach der ihr Browser fragt, sonst die Standardsprache: Englisch oder die Sprache aus `APP_LOCALE`. Ein Ordner dazu bietet eine Sprache an, ein gelöschter nimmt sie weg; die Standardsprache bleibt immer.
+
+Übersetzungen, Spracherkennung und übersetzte Validierungsmeldungen für Anwendungen mit [Laravel for Rust](https://laravel.com/rust/docs).
+
+Dies ist ein Community-Paket. Es wird nicht von Laravel gemacht, gepflegt oder empfohlen. English: [README.md](README.md).
+
+```rust
+use laravel_rust_localization::{Catalog, Locale, Translator};
+
+let mut catalog = Catalog::new();
+catalog.add_json(&"en".parse().unwrap(), None, r#"{"greeting": "Hello, :name!"}"#).unwrap();
+catalog.add_json(&"de".parse().unwrap(), None, r#"{"greeting": "Hallo, :name!"}"#).unwrap();
+let translator = Translator::builder().catalog(catalog).build();
+
+let german: Locale = "de-AT".parse().unwrap();
+assert_eq!(translator.translate(&german, "greeting", [("name", "Ada")]), "Hallo, Ada!"); // de-AT fällt auf de zurück
+```
+
+- **Eine Rückfallkette.** `de-AT` fällt auf `de` zurück, dann auf einen eigenen Rückfall, dann auf die Rückfallsprache. Ein fehlender Schlüssel liefert den Schlüssel selbst oder das, was du festlegst.
+- **Spracherkennung.** Aus einem Query-Parameter, einem Cookie oder dem Header `Accept-Language`, mit Blick auf die Schrift: Ein taiwanischer Browser bekommt traditionelles Chinesisch, kein vereinfachtes.
+- **Übersetzte Validierungsmeldungen.** Die Validierungsfehler des Frameworks erscheinen in der Sprache des Besuchers. Englisch und Deutsch sind dabei.
+- **Views und Inertia.** `t()`, `locale()` und `dir()` in `MiniJinja`-Templates, und Übersetzungen für Inertia-Seiten.
+- **Sicher bei fremder Eingabe.** Sprach-Tags, `Accept-Language`-Header, Übersetzungsdateien und das Erkennen von Validierungsmeldungen haben alle eine Obergrenze.
+
+## Herkunft
+
+Dieses Paket begann als Kopie von [`laravel-localization`](https://github.com/RanaMoizHaider/laravel-localization) 0.1.0 von Moiz Haider, veröffentlicht unter der MIT-Lizenz, deren Hinweis in `LICENSE` erhalten ist. Gegenüber dem Original läuft es auf `laravel-rust` 0.2, lässt Pluralformen, Zahlenformate und übersetzte Routen weg und bringt Validierungsmeldungen nur auf Englisch und Deutsch mit. Siehe `CHANGELOG.md`.
+
+## Voraussetzungen
+
+- Rust 1.99 oder neuer
+- `laravel-rust` 0.2
+- Keine Datenbank: Übersetzungen liegen in Dateien.
+
+| Feature | Standard | Was es tut |
+| --- | --- | --- |
+| `inertia` | ja | Fügt `inertia::shared` hinzu. |
+| `minijinja` | ja | Fügt `t`, `locale` und `dir` zu `MiniJinja`-Views hinzu. |
+
+## 1. Installieren
+
+```sh
+cargo add laravel-rust-localization
+```
+
+## 2. Den Provider registrieren
+
+Eine Zeile am Application-Builder:
+
+```rust,ignore
+use laravel::Application;
+use laravel_rust_localization::LocalizationExt;
+
+Application::configure()
+    .with_localization()
+    // ...
+```
+
+## 3. Migrieren
+
+Nichts zu migrieren: Übersetzungen liegen in Dateien, nicht in der Datenbank.
+
+## 4. Benutzer anbinden
+
+Freiwillig. Das Paket nimmt die Sprache aus der Anfrage. Wählen deine Benutzer eine Sprache in ihrem Profil, führe eine eigene Middleware innerhalb der Sprach-Middleware aus und starte einen neuen `Scope` mit ihrer Wahl:
+
+```rust,ignore
+use laravel_rust_localization::Scope;
+
+let Some(scope) = Scope::current() else { return Ok(next.run(request).await) };
+let chosen = Scope::new(scope.translator().clone(), user_locale).with_supported(supported);
+Ok(chosen.run(next.run(request)).await)
+```
+
+## 5. Was nur deine Anwendung weiß
+
+Deine Übersetzungsdateien unter `lang/` und die englischen Meldungen deiner eigenen Validierungsregeln (siehe [Eigene Regeln](#eigene-regeln)).
+
+## 6. Einschalten
+
+Den Provider zu registrieren genügt. Das Paket hat kein Menü und keinen Feature-Flag: Die Ordner unter `lang/` bestimmen, welche Sprachen es gibt, und jede Anfrage bekommt eine davon.
+
+## Übersetzungsdateien
+
+```text
+lang/
+  en.json                 {"Welcome": "Welcome", "nav": {"home": "Home"}}    Schlüssel: Welcome, nav.home
+  en/
+    messages.json         {"greeting": "Hello, :name!"}                       Schlüssel: messages.greeting
+    validation.json       {"attributes": {"email": "email address"}}          Schlüssel: validation.attributes.email
+  de.json
+  de/messages.json
+```
+
+- **`lang/<sprache>.json`** enthält Schlüssel, wie sie sind. Verschachtelte Objekte werden zu Schlüsseln mit Punkt, `{"nav": {"home": "Home"}}` ist also `nav.home`. Ein Schlüssel kann auch ein ganzer Satz sein: `{"Welcome to our site": "Willkommen auf unserer Seite"}`.
+- **`lang/<sprache>/<gruppe>.json`** ist eine Gruppe: Ihre Schlüssel bekommen den Namen der Gruppe vorangestellt, so wie `lang/en/messages.json` ein `messages.`.
+- Eine Sprache darf `pt-BR` oder `pt_BR` heißen. Ein Ordner oder eine Datei, die keine Sprache ist, wird übersprungen, und ein fehlendes `lang`-Verzeichnis ist in Ordnung.
+- Ein Ordner ist nur dann eine Sprache, wenn er eine Übersetzungsdatei enthält. Ein leerer Ordner, einer mit nur anderen Dateien und ein versteckter Ordner wie `.git` sind es nicht. Eine Datei ohne Schlüssel, `{}`, zählt.
+- Eine Datei, die kein gültiges JSON ist oder einen Wert hat, der weder Text noch eine Gruppe von Texten ist, hält die Anwendung beim Start an und nennt Datei und Schlüssel.
+
+Das Verzeichnis ist `lang` in deinem Projekt oder `LANG_PATH`.
+
+### Platzhalter
+
+Ein Platzhalter ist ein Doppelpunkt und ein Name. Für einen Wert namens `name`:
+
+| Geschrieben | Wird zu |
+| --- | --- |
+| `:name` | der Wert, wie er ist: `ada lovelace` |
+| `:Name` | mit großem Anfangsbuchstaben: `Ada lovelace` |
+| `:NAME` | in Großbuchstaben: `ADA LOVELACE` |
+
+Ein Platzhalter ohne Wert bleibt stehen, `Time: 10:30` bleibt also unberührt. Die Vorlage wird einmal gelesen, ein Wert, der zufällig `:etwas` enthält, wird nie noch einmal ersetzt.
+
+### Rückfälle
+
+Für `de-AT` wird ein Schlüssel in `de-AT` gesucht, dann in `de`, dann in einem eigenen Rückfall aus `TranslatorBuilder::fallback`, dann in der Rückfallsprache (`en`) und deren Eltern. Die erste Sprache mit dem Schlüssel gewinnt.
+
+### Fehlende Schlüssel
+
+Ein Schlüssel, den es nirgends in der Kette gibt, kommt unverändert zurück, eine Seite bricht also nie. Um sie zu finden, gib dem Translator eine Funktion:
+
+```rust
+use laravel_rust_localization::Translator;
+
+let translator = Translator::builder()
+    .on_missing(|locale, key| Some(format!("[{locale}] {key}")))
+    .build();
+
+assert_eq!(translator.translate(&"en".parse().unwrap(), "no.such.key", ()), "[en] no.such.key");
+```
+
+## Übersetzen
+
+In einer Anfrage nutzen `trans`, `trans_with` und `locale` die Sprache des Besuchers:
+
+```rust,ignore
+use laravel_rust_localization::{trans, trans_with};
+
+let title = trans("messages.welcome");
+let greeting = trans_with("messages.greeting", [("name", user.name.as_str())]);
+```
+
+Anderswo, etwa in einem Job der Warteschlange oder einem Konsolenbefehl, nimm einen `Translator` und gib die Sprache mit:
+
+```rust
+use laravel_rust_localization::{Catalog, Locale, Translator};
+
+let mut catalog = Catalog::new();
+catalog.add_json(&"en".parse().unwrap(), Some("mail"), r#"{"subject": "Your receipt, :name"}"#).unwrap();
+catalog.add_json(&"de".parse().unwrap(), Some("mail"), r#"{"subject": "Ihre Quittung, :name"}"#).unwrap();
+let translator = Translator::builder().catalog(catalog).build();
+
+let customer_locale: Locale = "de-CH".parse().unwrap();
+assert_eq!(translator.translate(&customer_locale, "mail.subject", [("name", "Ada")]), "Ihre Quittung, Ada");
+```
+
+Der `Translator` ist ein Service, Code bekommt ihn mit `laravel::resolve::<Translator>()`. Er lässt sich billig klonen und sicher zwischen Threads teilen.
+
+## Spracherkennung
+
+Die Middleware `DetectLocale` läuft bei jeder Anfrage. Sie fragt diese Quellen der Reihe nach, und die erste, die eine **unterstützte** Sprache nennt, gewinnt:
+
+| Quelle | Beispiel | Hinweise |
+| --- | --- | --- |
+| Query-Parameter | `?lang=de` | Abgeglichen wie `Accept-Language`, `?lang=de-AT` findet also `de`. |
+| Cookie | `locale=de` | Die gemerkte Wahl. |
+| `Accept-Language` | `de-AT,de;q=0.9,en;q=0.8` | Die Einstellungen des Browsers. |
+
+Passt keine, gilt die Standardsprache. Die Antwort bekommt `Content-Language` (außer ein Handler setzt einen eigenen) und `Vary: Accept-Language` und `Vary: Cookie` für die Quellen, die entscheiden können, damit ein Cache nicht einem Besucher die Sprache eines anderen liefert. Hat der Query-Parameter die Sprache gewählt, merkt ein Cookie sie für den nächsten Besuch, aber nur nach einer erfolgreichen Seite (abschalten mit `remember = false`).
+
+### Welche Sprachen unterstützt sind
+
+Die Sprachen mit Übersetzungen in deinem `lang`-Verzeichnis, dazu die Standardsprache, die auch ohne eigenen Ordner bleibt. Die mitgelieferten Validierungstexte fügen keine Sprachen hinzu. Um weniger anzubieten, liste sie auf:
+
+```env
+APP_LOCALES=en,de
+```
+
+Die Liste schränkt die Ordner nur ein. Jede Sprache darin braucht eigene Übersetzungen, und die Standardsprache (`APP_LOCALE`) muss dabei sein. Sonst startet die Anwendung nicht und sagt, was falsch ist:
+
+```text
+APP_LOCALES lists `fr`, but `lang/fr` has no translations
+APP_LOCALE=de is missing from APP_LOCALES=en
+```
+
+Mit nur einer Sprache gibt es nichts zu wählen. Jede Anfrage bekommt sie, was auch immer Query, Cookie oder Browser sagen, die Antwort variiert nicht danach, und die Inertia-Prop `localeSwitcher` ist `false`, sodass Seiten ihren Sprachumschalter ausblenden.
+
+### Abgleich von `Accept-Language`
+
+`negotiate` gibt es auch für sich:
+
+```rust
+use laravel_rust_localization::{Locale, negotiate};
+
+let supported: Vec<Locale> = ["en", "de", "zh-Hans", "zh-Hant"].iter().map(|tag| tag.parse().unwrap()).collect();
+let pick = |header| negotiate(header, &supported).map(|locale| locale.tag());
+
+assert_eq!(pick("de-AT,de;q=0.9,en;q=0.8").as_deref(), Some("de"));
+assert_eq!(pick("zh-TW").as_deref(), Some("zh-Hant")); // traditionell, nie vereinfacht
+assert_eq!(pick("fr,ja").as_deref(), None);
+```
+
+Einträge kommen nach Gewicht dran, dann in der Reihenfolge, in der der Browser sie schickt. Dieselbe Sprache gewinnt, dann dieselbe Sprache und Schrift mit der nächstgelegenen Region. `q=0` schließt eine Sprache aus, `*` beendet die Suche, kaputte Einträge werden übersprungen, und ein feindseliger Header wird bei einer vernünftigen Länge abgeschnitten.
+
+### Der Scope der Anfrage und eigene Tasks
+
+Die Middleware hält die Sprache in einem task-lokalen `Scope`, gleichzeitige Anfragen sehen also nie die Sprache der anderen. Ein Task, den du selbst startest, erbt ihn nicht. Gib ihn mit:
+
+```rust,ignore
+use laravel_rust_localization::Scope;
+
+let scope = Scope::current();
+laravel::task::spawn(async move {
+    let work = async { send_receipt().await };
+    match scope {
+        Some(scope) => scope.run(work).await,
+        None => work.await,
+    }
+});
+```
+
+## Validierungsmeldungen
+
+Das Framework formuliert seine Validierungsfehler auf Englisch. Dieses Paket übersetzt sie: Wer `Accept-Language: de` schickt, bekommt
+
+```json
+{ "errors": { "email": ["Das Feld E-Mail-Adresse muss eine gültige E-Mail-Adresse sein."] } }
+```
+
+Eine JSON-Anfrage bekommt weiter ihr `422`, ein Formular im Browser weiter seine Weiterleitung mit Fehlern und Eingaben, jetzt in der Sprache des Besuchers.
+
+Englisch und Deutsch sind für alle Regeln des Frameworks **dabei**. Überschreibe jede davon in `lang/<sprache>/validation.json`:
+
+```json
+{
+  "required": ":attribute fehlt.",
+  "attributes": { "email": "E-Mail-Adresse", "first_name": "Vorname" }
+}
+```
+
+`attributes` übersetzt die Feldnamen, die in `:attribute` eingesetzt werden: nach dem Pfad des Felds (`first_name` oder `address.city`) oder nach dem Namen, wie die englische Meldung ihn schrieb (`first name`).
+
+### Wie es funktioniert und was es nicht anfasst
+
+Das Framework behält keine Regelnamen, sobald ein Fehler gebaut ist, es gibt also nichts, wonach man eine Übersetzung suchen könnte. Dieses Paket kennt die englische Vorlage jeder eingebauten Regel, erkennt, welche eine Meldung erzeugt hat, nimmt die Werte heraus und schreibt sie mit der übersetzten Vorlage neu. Deshalb:
+
+- **Eine Meldung, die deine Anwendung selbst geschrieben hat, bleibt unberührt.** Übersetzt wird nur Text, der zu einer bekannten Vorlage passt.
+- **Die Zusammenfassung ist teils Englisch.** Das oberste `message` einer JSON-Antwort, etwa `... (and 1 more error)`, baut das Framework, und dieser Zusatz bleibt Englisch. Die `errors` sind alle übersetzt.
+- **Regeln mit demselben englischen Text teilen sich eine Übersetzung.** `exists`, `selected`, `one_of` und `not_one_of` sagen alle „The selected :attribute is invalid.“, eine Übersetzung gilt für alle. Überschreiben kannst du sie unter jedem dieser Namen.
+- **Andere Sprachen** fallen für eine Regel ohne Übersetzung auf den englischen Wortlaut zurück.
+
+### Eigene Regeln
+
+Sag dem Translator die englische Meldung einer Regel, die du geschrieben hast, und lege ihre Übersetzungen unter `validation.<name>` ab:
+
+```rust,ignore
+Application::configure()
+    .with_localization_config(|localization| {
+        localization.add_validation_template("no_spaces", "The :attribute field must not contain spaces.");
+    })
+```
+
+```json
+// lang/de/validation.json
+{ "no_spaces": "Das Feld :attribute darf keine Leerzeichen enthalten." }
+```
+
+Um das Ganze abzuschalten, setze `translate_validation = false`.
+
+## Views
+
+Mit dem Feature `minijinja` fügt der Provider deinen Templates diese hinzu:
+
+```jinja
+<html lang="{{ locale() }}" dir="{{ dir() }}">
+
+{{ t("messages.greeting", name=user.name) }}
+```
+
+`t` nimmt seine Platzhalter als benannte Argumente. `dir()` ist `rtl` für Arabisch, Hebräisch, Persisch und ähnliche, sonst `ltr`. Die Ausgabe wird escapt wie jeder andere Ausdruck. Eine Übersetzung mit HTML braucht `|safe`, aber **wende `|safe` nie auf einen `t()`-Aufruf an, dessen Platzhalter aus Benutzereingaben kommt**: Der Wert landet dann unescapt im HTML.
+
+## Inertia
+
+Teile die Sprache und die Übersetzungen, die eine Seite braucht, mit jeder Inertia-Seite aus deiner Middleware `HandleInertiaRequests`, die innerhalb der Sprach-Middleware läuft:
+
+```rust,ignore
+use laravel::inertia::{self, Props};
+
+impl inertia::Middleware for HandleInertiaRequests {
+    async fn share(&self, _request: &Request) -> laravel::Result<Props> {
+        Ok(laravel_rust_localization::inertia::shared(&["messages", "nav"]))
+    }
+}
+```
+
+Die Props sind `locale`, `fallbackLocale`, `dir`, `locales`, `localeSwitcher` (ob es mehr als eine Sprache zur Wahl gibt) und `translations`. Nenne die Gruppen, die du brauchst, statt jeder Seite jede Übersetzung zu schicken.
+
+## Ohne Inertia
+
+Schalte das Feature `inertia` ab. `trans`, der `Translator` und die `MiniJinja`-Funktionen arbeiten genauso, und `Translator::export` gibt alle Übersetzungen einer Sprache als verschachteltes JSON-Objekt für einen eigenen Client aus.
+
+## Konfiguration
+
+`with_localization()` liest die Umgebung. Für alles andere nimm stattdessen `with_localization_config`:
+
+```rust,ignore
+use laravel_rust_localization::{LocalizationExt, Source};
+
+Application::configure()
+    .with_localization_config(|localization| {
+        localization.sources = vec![Source::Cookie, Source::AcceptLanguage]; // kein ?lang=
+        localization.remember = false;
+    })
+```
+
+| Feld | Variable | Standard | Beschreibung |
+| --- | --- | --- | --- |
+| `default_locale` | `APP_LOCALE` | `en` | Gilt, wenn eine Anfrage keine unterstützte Sprache nennt. |
+| `fallback_locale` | `APP_FALLBACK_LOCALE` | `en` | Kommt zuletzt dran, wenn ein Schlüssel fehlt. |
+| `supported` | `APP_LOCALES` (`en,de,pt-BR`) | Sprachen mit Dateien | Schränkt die Sprachen ein, bevorzugte zuerst. Jede braucht Dateien, und die Standardsprache muss dabei sein. |
+| `lang_path` | `LANG_PATH` | `lang` | Das Übersetzungsverzeichnis, relativ zum Projekt. |
+| `sources` | keine | Query, Cookie, Header | Wo die Sprache einer Anfrage gesucht wird, der Reihe nach. |
+| `query_parameter` | keine | `lang` | Der Query-Parameter, der eine Sprache nennt. |
+| `cookie` | keine | `locale` | Das Cookie, das sie sich merkt. |
+| `remember` | keine | `true` | Setzt das Cookie, wenn der Query-Parameter die Sprache gewählt hat. |
+| `bundled_validation` | keine | `true` | Lädt die mitgelieferten Validierungsmeldungen. |
+| `translate_validation` | keine | `true` | Übersetzt die Validierungsmeldungen des Frameworks. |
+
+Ein Wert in der Umgebung, der keine Sprache ist, etwa `APP_LOCALE=nope!`, oder eine Übersetzungsdatei, die sich nicht lesen lässt, **hält die Anwendung beim Start an** und nennt das Problem, statt erst bei der ersten Anfrage zu scheitern.
+
+## Fehler
+
+Übersetzen scheitert nie: Ein fehlender Schlüssel liefert den Schlüssel. Fehler kommen von den Rändern, als `LocalizationError`, das `std::error::Error` implementiert:
+
+| Variante | Wann |
+| --- | --- |
+| `InvalidLocale` | Text, der keine Sprache wie `en` oder `pt-BR` ist |
+| `Io` | eine Übersetzungsdatei oder ein Verzeichnis lässt sich nicht lesen |
+| `InvalidFile` | eine Übersetzungsdatei ist kein gültiges JSON, zu groß, oder hat einen Wert, der weder Text noch eine Gruppe von Texten ist |
+
+## Grenzen
+
+- **Keine Pluralformen und keine Zahlen-, Datums- oder Währungsformate.** Schreib in deinen Übersetzungen einen Satz je Fall.
+- **Keine übersetzten Routen.** Die Sprache kommt aus Query, Cookie oder Browser, nie aus dem URL-Pfad.
+- **Die Übersetzung der Validierung hängt am Wortlaut des Frameworks.** Sie erkennt die englischen Meldungen von `laravel-rust` 0.2. Ein neueres Framework, das eine Meldung umformuliert, braucht hier ein passendes Update.
+
+## Entwickeln
+
+```sh
+cargo clippy --all-targets --all-features --locked -- -D warnings
+cargo test --all-features --locked
+cargo test --no-default-features --locked   # der Kern allein
+cargo deny check
+scripts/rust-like-ci.sh                      # die Rust-Jobs der CI mit deren Rust, in Docker
+```
+
+Die Tests brauchen keine Datenbank, keine `.env` und keinen Server.
+
+## Lizenz
+
+MIT. Siehe `LICENSE`.

@@ -77,9 +77,8 @@ impl<K: Into<String>, V: Display> From<Vec<(K, V)>> for Params {
 }
 
 impl<K: Into<String>, V: Display> FromIterator<(K, V)> for Params {
-    fn from_iter<I: IntoIterator<Item = (K, V)>>(values: I) -> Self {
-        values
-            .into_iter()
+    fn from_iter<I: IntoIterator<Item = (K, V)>>(iter: I) -> Self {
+        iter.into_iter()
             .fold(Self::new(), |params, (name, value)| params.with(name, value))
     }
 }

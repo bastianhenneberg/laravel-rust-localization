@@ -1,16 +1,19 @@
 //! Translating: the fallback chain, exporting, and loading files.
 
+// Helpers outside `#[test]` count as test code for clippy only inside `cfg(test)`, where they may `expect`.
+#![cfg(test)]
+
 use laravel_rust_localization::{Catalog, Locale, Translator};
 use serde_json::json;
 
 fn locale(tag: &str) -> Locale {
-    tag.parse().unwrap_or_else(|error| panic!("{tag}: {error}"))
+    tag.parse().expect("a valid locale")
 }
 
 fn fixtures() -> Translator {
     Translator::builder()
         .directory(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/lang"))
-        .unwrap_or_else(|error| panic!("the fixtures load: {error}"))
+        .expect("the fixtures load")
         .build()
 }
 

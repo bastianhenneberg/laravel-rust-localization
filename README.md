@@ -4,6 +4,8 @@ Each folder under `lang/` with translation files is a language your application 
 
 Translations, locale detection and translated validation messages for [Laravel for Rust](https://laravel.com/rust/docs) applications.
 
+This is a community package. It is not made, maintained or endorsed by Laravel. Deutsch: [README.de.md](https://github.com/bastianhenneberg/laravel-rust-localization/blob/main/README.de.md).
+
 ```rust
 use laravel_rust_localization::{Catalog, Locale, Translator};
 
@@ -30,6 +32,7 @@ This package started as a copy of [`laravel-localization`](https://github.com/Ra
 
 - Rust 1.99 or newer
 - `laravel-rust` 0.2
+- No database: translations live in files.
 
 | Feature | Default | What it does |
 | --- | --- | --- |
@@ -344,11 +347,17 @@ Translating never fails: a missing key returns the key. Errors come from the edg
 - **No translated routes.** The locale comes from the query, a cookie or the browser, never from the URL path.
 - **Validation translation depends on the framework's wording.** It recognises the English messages of `laravel-rust` 0.2. A newer framework that rewords a message needs a matching update here.
 
-## Testing
+## Developing
 
 ```sh
-cargo test -p laravel-rust-localization
+cargo clippy --all-targets --all-features --locked -- -D warnings
+cargo test --all-features --locked
+cargo test --no-default-features --locked   # the core alone
+cargo deny check
+scripts/rust-like-ci.sh                      # CI's Rust jobs with the Rust CI pins, in Docker
 ```
+
+Tests need no database, no `.env` and no server.
 
 ## License
 

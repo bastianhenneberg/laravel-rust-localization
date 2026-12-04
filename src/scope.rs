@@ -1,6 +1,5 @@
 //! The locale of the request being handled, and `trans` functions that use it.
 
-use std::future::Future;
 use std::sync::Arc;
 
 use crate::locale::Locale;

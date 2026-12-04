@@ -50,6 +50,10 @@ impl Locale {
             .next()
             .unwrap_or_default()
             .replace('_', "-");
+        #[expect(
+            clippy::map_err_ignore,
+            reason = "InvalidLocale names the tag; which subtag icu_locale stumbled on helps nobody fix it"
+        )]
         let locale: icu_locale::Locale = name.parse().map_err(|_| invalid())?;
         if locale.id.language.as_str() == "und" {
             return Err(invalid());
@@ -267,7 +271,7 @@ mod tests {
                 "{bad:?} should be rejected"
             );
         }
-        assert!(Locale::parse(&"a".repeat(MAX_TAG_LENGTH + 1)).is_err());
+        Locale::parse(&"a".repeat(MAX_TAG_LENGTH + 1)).unwrap_err();
         assert!(
             Locale::parse(&format!("en-{}", "x-aaaaaaaa".repeat(20))).is_err(),
             "too long"
@@ -318,7 +322,7 @@ mod tests {
         let locale = Locale::parse("pt_br").unwrap();
         assert_eq!(serde_json::to_string(&locale).unwrap(), "\"pt-BR\"");
         assert_eq!(serde_json::from_str::<Locale>("\"fr_CA\"").unwrap().tag(), "fr-CA");
-        assert!(serde_json::from_str::<Locale>("\"nonsense!\"").is_err());
-        assert!(serde_json::from_str::<Locale>("5").is_err());
+        serde_json::from_str::<Locale>("\"nonsense!\"").unwrap_err();
+        serde_json::from_str::<Locale>("5").unwrap_err();
     }
 }

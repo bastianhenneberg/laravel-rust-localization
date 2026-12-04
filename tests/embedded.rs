@@ -1,9 +1,12 @@
 //! Translations compiled into the binary with `laravel::embed!`, as a package ships them.
 
+// Helpers outside `#[test]` count as test code for clippy only inside `cfg(test)`, where they may `expect`.
+#![cfg(test)]
+
 use laravel_rust_localization::{Catalog, Locale, Translator};
 
 fn locale(tag: &str) -> Locale {
-    tag.parse().unwrap_or_else(|error| panic!("{tag}: {error}"))
+    tag.parse().expect("a valid locale")
 }
 
 fn embedded() -> laravel::embed::Embedded {
@@ -68,7 +71,7 @@ fn a_locale_or_group_that_is_not_embedded_is_skipped_quietly() {
 fn a_bad_locale_tag_is_an_error() {
     let mut catalog = Catalog::new();
 
-    assert!(catalog.add_embedded(embedded(), &["not a locale!"], &[]).is_err());
+    catalog.add_embedded(embedded(), &["not a locale!"], &[]).unwrap_err();
 }
 
 #[test]
