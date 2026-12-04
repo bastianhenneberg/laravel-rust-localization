@@ -4,7 +4,7 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
 [Semantic Versioning](https://semver.org/).
 
-## 0.1.0 – Unreleased
+## 0.1.0 – 2026-12-04
 
 First release, as a copy of [`laravel-localization`](https://github.com/RanaMoizHaider/laravel-localization)
 0.1.0 by Moiz Haider (MIT).
