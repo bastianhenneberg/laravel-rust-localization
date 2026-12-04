@@ -1,6 +1,6 @@
 # Laravel Rust Localization
 
-Every folder `lang/<language>` is a language. The language comes from the browser, otherwise English, or the default you set with `APP_LOCALE`. Add or delete a language's folder to switch it on or off.
+Each folder under `lang/` with translation files is a language your application offers. Visitors get the one their browser asks for, otherwise the default: English, or the language you set in `APP_LOCALE`. Add a folder to offer a language, delete it to take it away; the default always stays.
 
 Translations, locale detection and translated validation messages for [Laravel for Rust](https://laravel.com/rust/docs) applications.
 
@@ -94,6 +94,7 @@ lang/
 - **`lang/<locale>.json`** holds keys as they are. Nested objects become dotted keys, so `{"nav": {"home": "Home"}}` is `nav.home`. A key can also be a whole sentence: `{"Welcome to our site": "Willkommen auf unserer Seite"}`.
 - **`lang/<locale>/<group>.json`** is a group: its keys get the group's name as a prefix, as `lang/en/messages.json` does for `messages.`.
 - A locale may be written `pt-BR` or `pt_BR`. A folder or file that isn't a locale is skipped, and a missing `lang` directory is fine.
+- A folder is a locale only when it holds a translation file. An empty folder, one with only other files, and a hidden folder such as `.git` are not. A file with no keys, `{}`, does count.
 - A file that isn't valid JSON, or has a value that isn't text or a group of texts, stops the application at startup with the file and the key named.
 
 The directory is `lang` in your project, or `LANG_PATH`.
@@ -169,10 +170,17 @@ When none match, the default locale is used. The response gets `Content-Language
 
 ### Which locales are supported
 
-The locales that have files in your `lang` directory, plus the default locale. The bundled validation translations don't add locales. A list in the settings replaces the directory: it can leave out a locale that has files, or offer one that has none. The default locale is always offered, so `APP_LOCALES=de` with the default `en` still offers both, and deleting the default's folder doesn't switch it off.
+The locales that have translations in your `lang` directory, plus the default locale, which stays even without a folder of its own. The bundled validation translations don't add locales. To offer fewer, list them:
 
 ```env
 APP_LOCALES=en,de
+```
+
+The list only narrows the folders down. Every locale in it needs translations of its own, and it has to include the default (`APP_LOCALE`). Otherwise the application refuses to start and says what is wrong:
+
+```text
+APP_LOCALES lists `fr`, but `lang/fr` has no translations
+APP_LOCALE=de is missing from APP_LOCALES=en
 ```
 
 With a single locale there is nothing to choose. Every request gets it, whatever the query, the cookie or the browser say, the response doesn't vary by them, and the Inertia prop `localeSwitcher` is `false`, so pages hide their language switcher.
@@ -309,7 +317,7 @@ Application::configure()
 | --- | --- | --- | --- |
 | `default_locale` | `APP_LOCALE` | `en` | Used when a request names no supported locale. |
 | `fallback_locale` | `APP_FALLBACK_LOCALE` | `en` | Tried last when a key is missing. |
-| `supported` | `APP_LOCALES` (`en,de,pt-BR`) | locales with files | The locales you offer, most preferred first. |
+| `supported` | `APP_LOCALES` (`en,de,pt-BR`) | locales with files | Narrows the locales down, most preferred first. Each needs files, and the default has to be listed. |
 | `lang_path` | `LANG_PATH` | `lang` | The translation directory, relative to the project. |
 | `sources` | none | query, cookie, header | Where to look for a request's locale, in order. |
 | `query_parameter` | none | `lang` | The query parameter that names a locale. |

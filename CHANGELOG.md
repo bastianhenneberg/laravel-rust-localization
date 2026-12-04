@@ -16,6 +16,7 @@ First release, as a copy of [`laravel-localization`](https://github.com/RanaMoiz
 - The bundled validation messages are English and German.
 - Locale detection uses the query parameter, the cookie and `Accept-Language`.
 - With a single supported locale nothing is detected, and the Inertia prop `localeSwitcher` tells pages to hide their switcher.
+- `APP_LOCALES` only narrows the locales with translations down: a listed locale without translations, or a list without `APP_LOCALE`, stops the application at startup.
 
 ### Removed
 

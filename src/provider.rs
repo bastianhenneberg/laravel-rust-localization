@@ -1,3 +1,4 @@
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 use laravel::config::{Config, Env};
@@ -17,12 +18,9 @@ use crate::validation::ValidationTranslator;
 /// What the provider found while it registered, so `boot` can refuse to start with a clear message.
 struct Problems(Vec<String>);
 
-/// Builds the translator and the locales an application offers from its configuration.
-///
-/// The locales are the ones with files in the application's `lang` directory, plus the default
-/// locale. The bundled validation messages don't add locales: set
-/// [`supported`](LocalizationConfig::supported) (or `APP_LOCALES`) to offer them.
-pub(crate) fn build(config: &LocalizationConfig, base_path: &Path) -> Result<(Translator, Vec<Locale>)> {
+/// Builds the translator and the locales an application offers from its configuration, see
+/// [`offered`]. The bundled validation messages don't add locales.
+pub(crate) fn build(config: &LocalizationConfig, base_path: &Path) -> Result<Built> {
     let lang = if config.lang_path.is_relative() {
         base_path.join(&config.lang_path)
     } else {
@@ -32,14 +30,7 @@ pub(crate) fn build(config: &LocalizationConfig, base_path: &Path) -> Result<(Tr
     let mut application = Catalog::new();
     application.add_directory(&lang)?;
 
-    let mut supported: Vec<Locale> = if config.supported.is_empty() {
-        application.locales().into_iter().collect()
-    } else {
-        config.supported.clone()
-    };
-    if !supported.contains(&config.default_locale) {
-        supported.insert(0, config.default_locale.clone());
-    }
+    let (supported, problems) = offered(config, &application.locales());
 
     let mut catalog = if config.bundled_validation {
         Catalog::bundled()?
@@ -53,7 +44,58 @@ pub(crate) fn build(config: &LocalizationConfig, base_path: &Path) -> Result<(Tr
         .fallback_locale(config.fallback_locale.clone())
         .build();
 
-    Ok((translator, supported))
+    Ok(Built {
+        translator,
+        supported,
+        problems,
+    })
+}
+
+/// What the provider builds from the settings.
+pub(crate) struct Built {
+    pub(crate) translator: Translator,
+    pub(crate) supported: Vec<Locale>,
+    /// What is wrong with the settings, so the application refuses to start.
+    pub(crate) problems: Vec<String>,
+}
+
+/// The locales the application offers, and what is wrong with the settings that choose them.
+///
+/// Without a list, every locale with translations is offered, plus the default. A list narrows that
+/// down: each locale in it needs translations of its own, and the default has to be in it, so the
+/// settings can't quietly offer a language with no texts or one nobody listed.
+fn offered(config: &LocalizationConfig, translated: &BTreeSet<Locale>) -> (Vec<Locale>, Vec<String>) {
+    let default = &config.default_locale;
+    if config.supported.is_empty() {
+        let mut offered: Vec<Locale> = translated.iter().cloned().collect();
+        if !offered.contains(default) {
+            offered.insert(0, default.clone());
+        }
+
+        return (offered, Vec::new());
+    }
+
+    let listed = config.supported.iter().map(Locale::tag).collect::<Vec<_>>().join(",");
+    let mut problems: Vec<String> = config
+        .supported
+        .iter()
+        .filter(|locale| !translated.contains(locale))
+        .map(|locale| {
+            format!(
+                "APP_LOCALES lists `{}`, but `{}` has no translations",
+                locale.tag(),
+                config.lang_path.join(locale.tag()).display()
+            )
+        })
+        .collect();
+    if !config.supported.contains(default) {
+        problems.push(format!(
+            "APP_LOCALE={} is missing from APP_LOCALES={listed}",
+            default.tag()
+        ));
+    }
+
+    (config.supported.clone(), problems)
 }
 
 /// Registers translations, locale detection, and localised validation messages.
@@ -77,10 +119,13 @@ impl ServiceProvider for LocalizationServiceProvider {
         let base_path: PathBuf = app.config().app.base_path.clone();
 
         let mut problems = config.problems().to_vec();
-        let (translator, supported) = build(&config, &base_path).unwrap_or_else(|error| {
-            problems.push(error.to_string());
-            (Translator::builder().build(), vec![config.default_locale.clone()])
+        let built = build(&config, &base_path).unwrap_or_else(|error| Built {
+            translator: Translator::builder().build(),
+            supported: vec![config.default_locale.clone()],
+            problems: vec![error.to_string()],
         });
+        problems.extend(built.problems);
+        let (translator, supported) = (built.translator, built.supported);
         let detector = Detector::new(&config, supported);
 
         app.middleware()
@@ -177,5 +222,61 @@ impl LocalizationExt for ApplicationBuilder {
             providers.add(LocalizationServiceProvider);
         })
         .with_config(move |config, _| configure(config.section_mut::<LocalizationConfig>()))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn locales(tags: &[&str]) -> Vec<Locale> {
+        tags.iter().map(|tag| Locale::parse(tag).unwrap()).collect()
+    }
+
+    fn settings(default: &str, listed: &[&str]) -> LocalizationConfig {
+        LocalizationConfig {
+            default_locale: Locale::parse(default).unwrap(),
+            supported: locales(listed),
+            ..LocalizationConfig::default()
+        }
+    }
+
+    fn folders(tags: &[&str]) -> BTreeSet<Locale> {
+        locales(tags).into_iter().collect()
+    }
+
+    #[test]
+    fn without_a_list_the_folders_decide_and_the_default_is_always_offered() {
+        assert_eq!(
+            offered(&settings("en", &[]), &folders(&["de", "en"])),
+            (locales(&["de", "en"]), Vec::new())
+        );
+        assert_eq!(
+            offered(&settings("en", &[]), &folders(&["de"])),
+            (locales(&["en", "de"]), Vec::new()),
+            "the default stays even without its folder"
+        );
+    }
+
+    #[test]
+    fn a_list_narrows_the_folders_down() {
+        assert_eq!(
+            offered(&settings("en", &["en"]), &folders(&["de", "en"])),
+            (locales(&["en"]), Vec::new())
+        );
+    }
+
+    #[test]
+    fn a_listed_locale_without_translations_is_a_problem() {
+        let (_, problems) = offered(&settings("en", &["en", "fr"]), &folders(&["de", "en"]));
+
+        assert_eq!(problems, ["APP_LOCALES lists `fr`, but `lang/fr` has no translations"]);
+    }
+
+    #[test]
+    fn a_list_without_the_default_is_a_problem() {
+        let (_, problems) = offered(&settings("de", &["en"]), &folders(&["de", "en"]));
+
+        assert_eq!(problems, ["APP_LOCALE=de is missing from APP_LOCALES=en"]);
     }
 }

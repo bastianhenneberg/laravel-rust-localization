@@ -32,8 +32,9 @@ pub struct LocalizationConfig {
     /// The locale tried last when a key is missing.
     pub fallback_locale: Locale,
     /// The locales the application offers, most preferred first. Empty means every locale in the
-    /// translation directory, such as `lang/de/`, plus the default. With only one there is nothing
-    /// to detect.
+    /// translation directory, such as `lang/de/`, plus the default. A list narrows them down: each
+    /// locale in it needs translations, and it has to include the default, or the application
+    /// refuses to start. With only one locale there is nothing to detect.
     pub supported: Vec<Locale>,
     /// The translation directory. A relative path is resolved against the application's base path.
     pub lang_path: PathBuf,

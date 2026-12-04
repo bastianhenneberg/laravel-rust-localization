@@ -275,3 +275,29 @@ fn bundled_then_the_application_via_the_builder() {
     assert!(translator.has(&locale("de"), "validation.required"));
     assert!(translator.has(&locale("fr"), "messages.greeting"));
 }
+
+#[test]
+fn only_a_folder_with_a_translation_file_is_a_locale() {
+    let lang = std::env::temp_dir().join(format!("localization-folders-{}", std::process::id()));
+    let write = |path: &str, contents: &str| {
+        let path = lang.join(path);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, contents).unwrap();
+    };
+    write("en/app.json", r#"{"hello": "Hello"}"#);
+    write("it/app.json", "{}");
+    write("es/notes.txt", "not a translation");
+    write(".git/app.json", r#"{"hello": "Hidden"}"#);
+    std::fs::create_dir_all(lang.join("fr")).unwrap();
+
+    let mut catalog = Catalog::new();
+    catalog.add_directory(&lang).unwrap();
+    let locales: Vec<String> = catalog.locales().iter().map(Locale::tag).collect();
+    std::fs::remove_dir_all(&lang).unwrap();
+
+    assert_eq!(
+        locales,
+        ["en", "it"],
+        "an empty folder, one without JSON and a hidden one are not locales"
+    );
+}
