@@ -401,7 +401,7 @@ mod tests {
 
     #[test]
     fn a_backup_file_does_not_override_the_real_one() {
-        let directory = std::env::temp_dir().join(format!("laravel-localization-backup-{}", std::process::id()));
+        let directory = std::env::temp_dir().join(format!("laravel-rust-localization-backup-{}", std::process::id()));
         std::fs::create_dir_all(directory.join("en.bak")).unwrap();
         std::fs::write(directory.join("en.json"), r#"{"hi": "real"}"#).unwrap();
         std::fs::write(directory.join("en.old.json"), r#"{"hi": "stale"}"#).unwrap();
