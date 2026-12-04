@@ -15,6 +15,7 @@ First release, as a copy of [`laravel-localization`](https://github.com/RanaMoiz
 - `Catalog::bundled` and `TranslatorBuilder::bundled` return a `Result` instead of panicking.
 - The bundled validation messages are English and German.
 - Locale detection uses the query parameter, the cookie and `Accept-Language`.
+- With a single supported locale nothing is detected, and the Inertia prop `localeSwitcher` tells pages to hide their switcher.
 
 ### Removed
 

@@ -62,10 +62,22 @@ impl Detector {
         &self.supported
     }
 
+    /// Whether there is a locale to choose: with only one, nothing is detected and pages hide the
+    /// switcher.
+    #[must_use]
+    pub fn offers_a_choice(&self) -> bool {
+        self.supported.len() > 1
+    }
+
     /// Detects a request's locale.
     #[must_use]
     pub fn detect(&self, request: &Request) -> Detected {
-        for source in &self.sources {
+        let sources = if self.offers_a_choice() {
+            self.sources.as_slice()
+        } else {
+            &[]
+        };
+        for source in sources {
             let found = match source {
                 Source::Query => request
                     .uri()
@@ -94,16 +106,16 @@ impl Detector {
         }
     }
 
-    /// Whether `Accept-Language` is one of the sources, so a response varies by it.
+    /// Whether `Accept-Language` can decide a request's locale, so a response varies by it.
     #[must_use]
     pub fn uses_accept_language(&self) -> bool {
-        self.sources.contains(&Source::AcceptLanguage)
+        self.offers_a_choice() && self.sources.contains(&Source::AcceptLanguage)
     }
 
-    /// Whether the cookie is one of the sources, so a response varies by it.
+    /// Whether the cookie can decide a request's locale, so a response varies by it.
     #[must_use]
     pub fn uses_cookie(&self) -> bool {
-        self.sources.contains(&Source::Cookie)
+        self.offers_a_choice() && self.sources.contains(&Source::Cookie)
     }
 }
 

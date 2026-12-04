@@ -21,7 +21,7 @@ pub enum Source {
 /// | --- | --- | --- |
 /// | `default_locale` | `APP_LOCALE` | `en` |
 /// | `fallback_locale` | `APP_FALLBACK_LOCALE` | `en` |
-/// | `supported` | `APP_LOCALES`, such as `en,fr,pt-BR` | every locale with translations |
+/// | `supported` | `APP_LOCALES`, such as `en,fr,pt-BR` | every locale in the translation directory |
 /// | `lang_path` | `LANG_PATH` | `lang` |
 ///
 /// Set the rest in code with [`LocalizationExt::with_localization_config`](crate::LocalizationExt::with_localization_config).
@@ -31,8 +31,9 @@ pub struct LocalizationConfig {
     pub default_locale: Locale,
     /// The locale tried last when a key is missing.
     pub fallback_locale: Locale,
-    /// The locales the application offers, most preferred first. Empty means every locale that has
-    /// translations, plus the default.
+    /// The locales the application offers, most preferred first. Empty means every locale in the
+    /// translation directory, such as `lang/de/`, plus the default. With only one there is nothing
+    /// to detect.
     pub supported: Vec<Locale>,
     /// The translation directory. A relative path is resolved against the application's base path.
     pub lang_path: PathBuf,

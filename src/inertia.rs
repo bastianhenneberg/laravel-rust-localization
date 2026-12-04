@@ -41,6 +41,7 @@ pub fn shared(groups: &[&str]) -> Props {
         locale => scope.locale().tag(),
         fallbackLocale => translator.fallback_locale().tag(),
         dir => if scope.locale().is_rtl() { "rtl" } else { "ltr" },
+        localeSwitcher => locales.len() > 1,
         locales => locales,
         translations => translator.export(scope.locale(), groups),
     }
@@ -72,7 +73,17 @@ mod tests {
 
         let mut keys: Vec<_> = props.keys().collect();
         keys.sort_unstable();
-        assert_eq!(keys, ["dir", "fallbackLocale", "locale", "locales", "translations"]);
+        assert_eq!(
+            keys,
+            [
+                "dir",
+                "fallbackLocale",
+                "locale",
+                "localeSwitcher",
+                "locales",
+                "translations"
+            ]
+        );
     }
 
     #[tokio::test]

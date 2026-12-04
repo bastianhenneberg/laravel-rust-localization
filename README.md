@@ -1,5 +1,9 @@
 # Laravel Rust Localization
 
+Every folder `lang/<language>` is a language. The language comes from the browser, otherwise English. Add or delete a language's folder to switch it on or off.
+
+The details follow.
+
 Translations, locale detection and translated validation messages for [Laravel for Rust](https://laravel.com/rust/docs) applications.
 
 ```rust
@@ -75,7 +79,7 @@ Your translation files under `lang/`, and the English messages of your own valid
 
 ## 6. Switch it on
 
-Registering the provider is all. The package has no menu and no feature flag: every request gets its locale.
+Registering the provider is all. The package has no menu and no feature flag: the folders under `lang/` decide which languages there are, and every request gets one of them.
 
 ## Translation files
 
@@ -167,11 +171,13 @@ When none match, the default locale is used. The response gets `Content-Language
 
 ### Which locales are supported
 
-The locales that have files in your `lang` directory, plus the default locale. The bundled validation translations don't add locales. To offer a locale that has no files of its own, list it:
+The locales that have files in your `lang` directory, plus the default locale. The bundled validation translations don't add locales. A list in the settings replaces the directory: it can leave out a locale that has files, or offer one that has none.
 
 ```env
 APP_LOCALES=en,de
 ```
+
+With a single locale there is nothing to choose. Every request gets it, whatever the query, cookie or browser say, the response doesn't vary by them, and the Inertia prop `localeSwitcher` is `false`, so pages hide their language switcher.
 
 ### Matching `Accept-Language`
 
@@ -281,7 +287,7 @@ impl inertia::Middleware for HandleInertiaRequests {
 }
 ```
 
-The props are `locale`, `fallbackLocale`, `dir`, `locales` and `translations`. Name the groups you need, rather than sending every translation to every page.
+The props are `locale`, `fallbackLocale`, `dir`, `locales`, `localeSwitcher` (whether there is more than one locale to choose) and `translations`. Name the groups you need, rather than sending every translation to every page.
 
 ## Without Inertia
 
