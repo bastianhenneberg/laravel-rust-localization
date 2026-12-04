@@ -14,7 +14,7 @@ fn embedded() -> laravel::embed::Embedded {
 fn loads_a_locales_file_and_its_groups_from_embedded_files() {
     let mut catalog = Catalog::new();
     catalog
-        .add_embedded(embedded(), &["en", "fr"], &["messages", "routes"])
+        .add_embedded(embedded(), &["en", "fr"], &["messages", "pages"])
         .unwrap();
     let translator = Translator::builder().catalog(catalog).build();
 
@@ -30,8 +30,8 @@ fn loads_a_locales_file_and_its_groups_from_embedded_files() {
         translator.translate(&locale("fr"), "messages.greeting", [("name", "Ada")]),
         "Bonjour, Ada !"
     );
-    // lang/fr/routes.json
-    assert_eq!(translator.translate(&locale("fr"), "routes.about", ()), "a-propos");
+    // lang/fr/pages.json
+    assert_eq!(translator.translate(&locale("fr"), "pages.about", ()), "À propos");
 }
 
 #[test]
@@ -43,8 +43,8 @@ fn only_the_named_locales_and_groups_are_read() {
     assert_eq!(translator.locales().iter().map(Locale::tag).collect::<Vec<_>>(), ["en"]);
     assert!(translator.has(&locale("en"), "messages.greeting"));
     assert!(
-        !translator.has(&locale("en"), "routes.about"),
-        "the `routes` group was not named"
+        !translator.has(&locale("en"), "pages.about"),
+        "the `pages` group was not named"
     );
     // `fr` was not named, so it was not read: it gets English through the fallback, not "Accueil".
     assert_eq!(translator.translate(&locale("fr"), "nav.home", ()), "Home");
