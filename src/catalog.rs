@@ -268,7 +268,7 @@ fn flatten_into(layer: &mut Layer, locale: &Locale, group: Option<&str>, value: 
     };
 
     let texts = layer.entry(locale.clone()).or_default();
-    let prefix = group.map(str::to_owned).unwrap_or_default();
+    let prefix = group.map_or_else(String::new, str::to_owned);
     for (key, value) in root {
         flatten(texts, &join(&prefix, key), value, path)?;
     }
