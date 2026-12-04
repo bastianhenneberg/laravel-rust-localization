@@ -9,7 +9,7 @@ repository = "https://github.com/bastianhenneberg/laravel-rust-localization"
 readme = "README.md"
 keywords = ["laravel", "i18n", "localization", "translation", "locale"]
 categories = ["internationalization", "localization", "web-programming"]
-include = ["src/**", "resources/lang/**", "Cargo.toml", "README.md", "LICENSE", "CHANGELOG.md"]
+include = ["/src/**", "/resources/lang/**", "/Cargo.toml", "/README.md", "/LICENSE", "/CHANGELOG.md"]
 
 [package.metadata.docs.rs]
 all-features = true
