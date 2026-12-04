@@ -1,0 +1,27 @@
+# Changelog
+
+All notable changes to this project are documented here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
+[Semantic Versioning](https://semver.org/).
+
+## [0.1.0] - Unreleased
+
+First release, as a copy of [`laravel-localization`](https://github.com/RanaMoizHaider/laravel-localization)
+0.1.0 by Moiz Haider (MIT).
+
+### Changed
+
+- Runs on `laravel-rust` 0.2.
+- `Catalog::bundled` and `TranslatorBuilder::bundled` return a `Result` instead of panicking.
+- The bundled validation messages are English and German.
+- Locale detection uses the query parameter, the cookie and `Accept-Language`.
+
+### Removed
+
+- Plural messages: `Translator::choice`, `trans_choice`, `tc!`, `Count`, `Translator::plural_category`,
+  and the `tc` view function. Objects in translation files are always groups.
+- Number formatting: `Translator::number` and the `number` view filter.
+- Translated routes: `LocalizedRoutes`, `redirect_to_locale` and `Source::Prefix`.
+- The `t!` macro; use `trans` and `trans_with`.
+- The validation messages of `laravel-money`, and the Spanish and French translations.
+- The dependencies `icu_plurals`, `icu_decimal`, `icu_provider` and `fixed_decimal`.

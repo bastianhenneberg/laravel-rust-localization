@@ -1,0 +1,29 @@
+[package]
+name = "laravel-rust-localization"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.99"
+publish = false
+description = "Translations, locale detection and translated validation messages for Laravel for Rust applications."
+license = "MIT"
+readme = "README.md"
+
+[lints]
+workspace = true
+
+[features]
+default = ["inertia", "minijinja"]
+# Shares the locale and the chosen translation groups with Inertia pages.
+inertia = ["laravel-rust/inertia"]
+# Adds the `t`, `locale` and `dir` functions to MiniJinja views.
+minijinja = ["laravel-rust/minijinja"]
+
+[dependencies]
+icu_locale = "2"
+laravel-rust = { version = "0.2", default-features = false }
+serde = "1"
+serde_json = "1"
+tokio = { version = "1", default-features = false, features = ["rt"] }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "sync", "time"] }

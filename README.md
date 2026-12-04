@@ -1,0 +1,343 @@
+# Laravel Rust Localization
+
+Translations, locale detection and translated validation messages for [Laravel for Rust](https://laravel.com/rust/docs) applications.
+
+```rust
+use laravel_rust_localization::{Catalog, Locale, Translator};
+
+let mut catalog = Catalog::new();
+catalog.add_json(&"en".parse().unwrap(), None, r#"{"greeting": "Hello, :name!"}"#).unwrap();
+catalog.add_json(&"de".parse().unwrap(), None, r#"{"greeting": "Hallo, :name!"}"#).unwrap();
+let translator = Translator::builder().catalog(catalog).build();
+
+let german: Locale = "de-AT".parse().unwrap();
+assert_eq!(translator.translate(&german, "greeting", [("name", "Ada")]), "Hallo, Ada!"); // de-AT falls back to de
+```
+
+- **A fallback chain.** `de-AT` falls back to `de`, then to any custom fallback, then to the fallback locale. A missing key returns the key, or whatever you decide.
+- **Locale detection.** From a query parameter, a cookie, or the `Accept-Language` header, with script-aware matching, so a Taiwanese browser gets Traditional Chinese, not Simplified.
+- **Translated validation messages.** The framework's validation errors come out in the visitor's language. English and German are bundled.
+- **Views and Inertia.** `t()`, `locale()` and `dir()` in `MiniJinja` templates, and translations shared with Inertia pages.
+- **Safe with untrusted input.** Locale tags, `Accept-Language` headers, translation files, and the matching of validation messages are all bounded.
+
+## Origin
+
+This package started as a copy of [`laravel-localization`](https://github.com/RanaMoizHaider/laravel-localization) 0.1.0 by Moiz Haider, released under the MIT License, whose notice is kept in `LICENSE`. Compared with the original it runs on `laravel-rust` 0.2, leaves out plural messages, number formatting and translated routes, and bundles validation messages in English and German only. See `CHANGELOG.md`.
+
+## Requirements
+
+- Rust 1.99 or newer
+- `laravel-rust` 0.2
+
+| Feature | Default | What it does |
+| --- | --- | --- |
+| `inertia` | yes | Adds `inertia::shared`. |
+| `minijinja` | yes | Adds `t`, `locale` and `dir` to `MiniJinja` views. |
+
+## 1. Install
+
+```sh
+cargo add laravel-rust-localization
+```
+
+## 2. Register the provider
+
+One line on your application builder:
+
+```rust,ignore
+use laravel::Application;
+use laravel_rust_localization::LocalizationExt;
+
+Application::configure()
+    .with_localization()
+    // ...
+```
+
+## 3. Migrate
+
+Nothing to migrate: translations live in files, not in the database.
+
+## 4. Connect users
+
+Optional. The package picks the locale from the request. If your users choose a language in their profile, run your own middleware inside the locale middleware and start a new `Scope` with their choice:
+
+```rust,ignore
+use laravel_rust_localization::Scope;
+
+let Some(scope) = Scope::current() else { return Ok(next.run(request).await) };
+let chosen = Scope::new(scope.translator().clone(), user_locale).with_supported(supported);
+Ok(chosen.run(next.run(request)).await)
+```
+
+## 5. What only your application knows
+
+Your translation files under `lang/`, and the English messages of your own validation rules (see [Your own rules](#your-own-rules)).
+
+## 6. Switch it on
+
+Registering the provider is all. The package has no menu and no feature flag: every request gets its locale.
+
+## Translation files
+
+```text
+lang/
+  en.json                 {"Welcome": "Welcome", "nav": {"home": "Home"}}    keys: Welcome, nav.home
+  en/
+    messages.json         {"greeting": "Hello, :name!"}                       key:  messages.greeting
+    validation.json       {"attributes": {"email": "email address"}}          key:  validation.attributes.email
+  de.json
+  de/messages.json
+```
+
+- **`lang/<locale>.json`** holds keys as they are. Nested objects become dotted keys, so `{"nav": {"home": "Home"}}` is `nav.home`. A key can also be a whole sentence: `{"Welcome to our site": "Willkommen auf unserer Seite"}`.
+- **`lang/<locale>/<group>.json`** is a group: its keys get the group's name as a prefix, as `lang/en/messages.json` does for `messages.`.
+- A locale may be written `pt-BR` or `pt_BR`. A folder or file that isn't a locale is skipped, and a missing `lang` directory is fine.
+- A file that isn't valid JSON, or has a value that isn't text or a group of texts, stops the application at startup with the file and the key named.
+
+The directory is `lang` in your project, or `LANG_PATH`.
+
+### Placeholders
+
+A placeholder is a colon and a name. For a value named `name`:
+
+| Written | Becomes |
+| --- | --- |
+| `:name` | the value as given: `ada lovelace` |
+| `:Name` | the first letter capitalised: `Ada lovelace` |
+| `:NAME` | in capitals: `ADA LOVELACE` |
+
+A placeholder with no value stays as written, so `Time: 10:30` is untouched. The template is read once, so a value that happens to contain `:something` is never expanded again.
+
+### Fallbacks
+
+For `de-AT`, a key is looked up in `de-AT`, then `de`, then any custom fallback you set with `TranslatorBuilder::fallback`, then the fallback locale (`en`) and its parents. The first locale with the key wins.
+
+### Missing keys
+
+A key with no translation anywhere in the chain is returned as it is, so a page never breaks. To find them, give the translator a handler:
+
+```rust
+use laravel_rust_localization::Translator;
+
+let translator = Translator::builder()
+    .on_missing(|locale, key| Some(format!("[{locale}] {key}")))
+    .build();
+
+assert_eq!(translator.translate(&"en".parse().unwrap(), "no.such.key", ()), "[en] no.such.key");
+```
+
+## Translating
+
+Inside a request, `trans`, `trans_with` and `locale` use the visitor's locale:
+
+```rust,ignore
+use laravel_rust_localization::{trans, trans_with};
+
+let title = trans("messages.welcome");
+let greeting = trans_with("messages.greeting", [("name", user.name.as_str())]);
+```
+
+Anywhere else, such as a queued job or a console command, use a `Translator` and pass the locale:
+
+```rust
+use laravel_rust_localization::{Catalog, Locale, Translator};
+
+let mut catalog = Catalog::new();
+catalog.add_json(&"en".parse().unwrap(), Some("mail"), r#"{"subject": "Your receipt, :name"}"#).unwrap();
+catalog.add_json(&"de".parse().unwrap(), Some("mail"), r#"{"subject": "Ihre Quittung, :name"}"#).unwrap();
+let translator = Translator::builder().catalog(catalog).build();
+
+let customer_locale: Locale = "de-CH".parse().unwrap();
+assert_eq!(translator.translate(&customer_locale, "mail.subject", [("name", "Ada")]), "Ihre Quittung, Ada");
+```
+
+The `Translator` is a service, so code can ask for it with `laravel::resolve::<Translator>()`. It is cheap to clone and safe to share between threads.
+
+## Locale detection
+
+The `DetectLocale` middleware runs for every request. It tries these sources in order, and the first one that names a **supported** locale wins:
+
+| Source | Example | Notes |
+| --- | --- | --- |
+| Query parameter | `?lang=de` | Matched like `Accept-Language`, so `?lang=de-AT` finds `de`. |
+| Cookie | `locale=de` | The remembered choice. |
+| `Accept-Language` | `de-AT,de;q=0.9,en;q=0.8` | The browser's preferences. |
+
+When none match, the default locale is used. The response gets `Content-Language` (unless a handler set its own), and `Vary: Accept-Language` and `Vary: Cookie` for the sources that can decide, so a cache doesn't serve one visitor's language to another. When the query parameter chose the locale, a cookie remembers it for the next visit, but only after a page that succeeded (turn this off with `remember = false`).
+
+### Which locales are supported
+
+The locales that have files in your `lang` directory, plus the default locale. The bundled validation translations don't add locales. To offer a locale that has no files of its own, list it:
+
+```env
+APP_LOCALES=en,de
+```
+
+### Matching `Accept-Language`
+
+`negotiate` is available on its own:
+
+```rust
+use laravel_rust_localization::{Locale, negotiate};
+
+let supported: Vec<Locale> = ["en", "de", "zh-Hans", "zh-Hant"].iter().map(|tag| tag.parse().unwrap()).collect();
+let pick = |header| negotiate(header, &supported).map(|locale| locale.tag());
+
+assert_eq!(pick("de-AT,de;q=0.9,en;q=0.8").as_deref(), Some("de"));
+assert_eq!(pick("zh-TW").as_deref(), Some("zh-Hant")); // Traditional, never Simplified
+assert_eq!(pick("fr,ja").as_deref(), None);
+```
+
+Entries are tried by quality, then in the order the browser sent them. The same locale wins, then the same language and writing system with the closest region. `q=0` rules a locale out, `*` ends the search, malformed entries are skipped, and a hostile header is cut off at a sane length.
+
+### The request scope, and spawned tasks
+
+The middleware keeps the locale in a task-local `Scope`, so concurrent requests never see each other's locale. A task you spawn yourself does not inherit it. Carry it across:
+
+```rust,ignore
+use laravel_rust_localization::Scope;
+
+let scope = Scope::current();
+laravel::task::spawn(async move {
+    let work = async { send_receipt().await };
+    match scope {
+        Some(scope) => scope.run(work).await,
+        None => work.await,
+    }
+});
+```
+
+## Validation messages
+
+The framework words its validation errors in English. This package translates them: a visitor who sends `Accept-Language: de` gets
+
+```json
+{ "errors": { "email": ["Das Feld E-Mail-Adresse muss eine gültige E-Mail-Adresse sein."] } }
+```
+
+A JSON request still gets its `422`, and a browser form still gets its redirect with the errors and input flashed, now in the visitor's language.
+
+English and German are **bundled** for all of the framework's rules. Override any of them in `lang/<locale>/validation.json`:
+
+```json
+{
+  "required": ":attribute fehlt.",
+  "attributes": { "email": "E-Mail-Adresse", "first_name": "Vorname" }
+}
+```
+
+`attributes` translates the field names that go into `:attribute`, by the field's path (`first_name`, or `address.city`), or by the name as the English message printed it (`first name`).
+
+### How it works, and what it doesn't touch
+
+The framework keeps no rule names once an error is built, so there is nothing to look a translation up by. This package knows the English template of every built-in rule, recognises which one produced a message, takes the values out of it, and writes it again from the translated template. So:
+
+- **A message your application wrote is left alone.** Only text that matches a known template is translated.
+- **The summary line is partly English.** The top-level `message` of a JSON response, such as `... (and 1 more error)`, is built by the framework, and its suffix stays English. The `errors` are all translated.
+- **Rules with the same English text share a translation.** `exists`, `selected`, `one_of` and `not_one_of` all say "The selected :attribute is invalid.", so one translation serves them all. You can override it under any of those names.
+- **Other languages** fall back to the English wording for a rule that has no translation.
+
+### Your own rules
+
+Tell the translator the English message of a rule you wrote, then put its translations under `validation.<name>`:
+
+```rust,ignore
+Application::configure()
+    .with_localization_config(|localization| {
+        localization.add_validation_template("no_spaces", "The :attribute field must not contain spaces.");
+    })
+```
+
+```json
+// lang/de/validation.json
+{ "no_spaces": "Das Feld :attribute darf keine Leerzeichen enthalten." }
+```
+
+To turn the whole feature off, set `translate_validation = false`.
+
+## Views
+
+With the `minijinja` feature, the provider adds these to your templates:
+
+```jinja
+<html lang="{{ locale() }}" dir="{{ dir() }}">
+
+{{ t("messages.greeting", name=user.name) }}
+```
+
+`t` takes its placeholders as keyword arguments. `dir()` is `rtl` for Arabic, Hebrew, Persian and similar, and `ltr` otherwise. Output is escaped like any other expression. A translation that contains HTML needs `|safe`, but **never apply `|safe` to a `t()` call that has a placeholder filled from user input**: the value goes in unescaped.
+
+## Inertia
+
+Share the locale and the translations a page needs with every Inertia page from your `HandleInertiaRequests` middleware, which runs inside the locale middleware:
+
+```rust,ignore
+use laravel::inertia::{self, Props};
+
+impl inertia::Middleware for HandleInertiaRequests {
+    async fn share(&self, _request: &Request) -> laravel::Result<Props> {
+        Ok(laravel_rust_localization::inertia::shared(&["messages", "nav"]))
+    }
+}
+```
+
+The props are `locale`, `fallbackLocale`, `dir`, `locales` and `translations`. Name the groups you need, rather than sending every translation to every page.
+
+## Without Inertia
+
+Turn the `inertia` feature off. `trans`, the `Translator` and the `MiniJinja` functions work the same, and `Translator::export` gives every translation of a locale as a nested JSON object for a client of your own.
+
+## Configuration
+
+`with_localization()` reads the environment. To change anything else, use `with_localization_config` instead of it:
+
+```rust,ignore
+use laravel_rust_localization::{LocalizationExt, Source};
+
+Application::configure()
+    .with_localization_config(|localization| {
+        localization.sources = vec![Source::Cookie, Source::AcceptLanguage]; // no ?lang=
+        localization.remember = false;
+    })
+```
+
+| Field | Variable | Default | Description |
+| --- | --- | --- | --- |
+| `default_locale` | `APP_LOCALE` | `en` | Used when a request names no supported locale. |
+| `fallback_locale` | `APP_FALLBACK_LOCALE` | `en` | Tried last when a key is missing. |
+| `supported` | `APP_LOCALES` (`en,de,pt-BR`) | locales with files | The locales you offer, most preferred first. |
+| `lang_path` | `LANG_PATH` | `lang` | The translation directory, relative to the project. |
+| `sources` | none | query, cookie, header | Where to look for a request's locale, in order. |
+| `query_parameter` | none | `lang` | The query parameter that names a locale. |
+| `cookie` | none | `locale` | The cookie that remembers one. |
+| `remember` | none | `true` | Set the cookie when the query parameter chose the locale. |
+| `bundled_validation` | none | `true` | Load the validation messages that ship with the package. |
+| `translate_validation` | none | `true` | Translate the framework's validation messages. |
+
+A value in the environment that isn't a locale, such as `APP_LOCALE=nope!`, or a translation file that can't be read, **stops the application at startup** with a message that names the problem, rather than failing on the first request.
+
+## Errors
+
+Translating never fails: a missing key returns the key. Errors come from the edges, as a `LocalizationError`, which implements `std::error::Error`:
+
+| Variant | When |
+| --- | --- |
+| `InvalidLocale` | text that isn't a locale such as `en` or `pt-BR` |
+| `Io` | a translation file or directory can't be read |
+| `InvalidFile` | a translation file isn't valid JSON, is too large, or has a value that isn't text or a group of texts |
+
+## Limitations
+
+- **No plural messages and no number, date or currency formatting.** Write a sentence per case in your translations.
+- **No translated routes.** The locale comes from the query, a cookie or the browser, never from the URL path.
+- **Validation translation depends on the framework's wording.** It recognises the English messages of `laravel-rust` 0.2. A newer framework that rewords a message needs a matching update here.
+
+## Testing
+
+```sh
+cargo test -p laravel-rust-localization
+```
+
+## License
+
+MIT. See `LICENSE`.
