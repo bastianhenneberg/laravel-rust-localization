@@ -1,6 +1,6 @@
 {
-  "greeting": "Hello, :name!",
-  "farewell": "Goodbye, :Name.",
-  "shout": ":NAME",
-  "only_english": "Only in English"
+    "greeting": "Hello, :name!",
+    "farewell": "Goodbye, :Name.",
+    "shout": ":NAME",
+    "only_english": "Only in English"
 }
