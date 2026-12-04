@@ -93,6 +93,28 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn placeholder_values_are_escaped_in_html_views() {
+        let mut catalog = Catalog::new();
+        catalog
+            .add_json(&Locale::parse("en").unwrap(), None, r#"{"hi": "Hello, :name!"}"#)
+            .unwrap();
+        let translator = Translator::builder().catalog(catalog).build();
+        let mut environment = Environment::new();
+        environment.set_auto_escape_callback(|_| laravel::view::minijinja::AutoEscape::Html);
+        register(&mut environment);
+
+        let html =
+            Scope::new(translator, Locale::parse("en").unwrap())
+                .run(async move {
+                    environment.render_str(r#"{{ t("hi", name=user) }}"#, json!({"user": "<script>x</script>"}))
+                })
+                .await
+                .unwrap();
+
+        assert_eq!(html, "Hello, &lt;script&gt;x&lt;&#x2f;script&gt;!");
+    }
+
+    #[tokio::test]
     async fn locale_and_direction() {
         assert_eq!(render("{{ locale() }}", "pt_br", json!({})).await.unwrap(), "pt-BR");
         assert_eq!(render("{{ dir() }}", "ar", json!({})).await.unwrap(), "rtl");
