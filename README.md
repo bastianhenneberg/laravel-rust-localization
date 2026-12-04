@@ -1,8 +1,6 @@
 # Laravel Rust Localization
 
-Every folder `lang/<language>` is a language. The language comes from the browser, otherwise English. Add or delete a language's folder to switch it on or off.
-
-The details follow.
+Every folder `lang/<language>` is a language. The language comes from the browser, otherwise English, or the default you set with `APP_LOCALE`. Add or delete a language's folder to switch it on or off.
 
 Translations, locale detection and translated validation messages for [Laravel for Rust](https://laravel.com/rust/docs) applications.
 
@@ -171,13 +169,13 @@ When none match, the default locale is used. The response gets `Content-Language
 
 ### Which locales are supported
 
-The locales that have files in your `lang` directory, plus the default locale. The bundled validation translations don't add locales. A list in the settings replaces the directory: it can leave out a locale that has files, or offer one that has none.
+The locales that have files in your `lang` directory, plus the default locale. The bundled validation translations don't add locales. A list in the settings replaces the directory: it can leave out a locale that has files, or offer one that has none. The default locale is always offered, so `APP_LOCALES=de` with the default `en` still offers both, and deleting the default's folder doesn't switch it off.
 
 ```env
 APP_LOCALES=en,de
 ```
 
-With a single locale there is nothing to choose. Every request gets it, whatever the query, cookie or browser say, the response doesn't vary by them, and the Inertia prop `localeSwitcher` is `false`, so pages hide their language switcher.
+With a single locale there is nothing to choose. Every request gets it, whatever the query, the cookie or the browser say, the response doesn't vary by them, and the Inertia prop `localeSwitcher` is `false`, so pages hide their language switcher.
 
 ### Matching `Accept-Language`
 

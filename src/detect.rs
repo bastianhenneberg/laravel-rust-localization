@@ -218,6 +218,29 @@ impl Middleware for DetectLocale {
 mod tests {
     use super::*;
 
+    fn detector(tags: &[&str]) -> Detector {
+        let supported = tags.iter().map(|tag| Locale::parse(tag).unwrap()).collect();
+        Detector::new(&LocalizationConfig::default(), supported)
+    }
+
+    #[test]
+    fn a_single_locale_leaves_nothing_to_detect() {
+        let only_english = detector(&["en"]);
+        assert!(!only_english.offers_a_choice());
+        assert!(!only_english.uses_accept_language());
+        assert!(!only_english.uses_cookie());
+
+        let two = detector(&["en", "de"]);
+        assert!(two.offers_a_choice());
+        assert!(two.uses_accept_language());
+        assert!(two.uses_cookie());
+
+        assert!(
+            detector(&["de"]).offers_a_choice(),
+            "the default locale is always offered"
+        );
+    }
+
     #[test]
     fn reads_a_query_parameter_without_decoding() {
         assert_eq!(query_value("lang=fr", "lang").as_deref(), Some("fr"));

@@ -22,7 +22,8 @@ use crate::scope::Scope;
 /// }
 /// ```
 ///
-/// The props are `locale`, `fallbackLocale`, `dir`, `locales`, and `translations`. Outside a request
+/// The props are `locale`, `fallbackLocale`, `dir`, `locales`, `localeSwitcher` (whether there is more
+/// than one locale to choose), and `translations`. Outside a request
 /// there is no locale, so the result is empty.
 #[must_use]
 pub fn shared(groups: &[&str]) -> Props {
