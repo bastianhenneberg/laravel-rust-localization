@@ -2,6 +2,7 @@
 
 use std::sync::Arc;
 
+use crate::config::LocalizationConfig;
 use crate::locale::Locale;
 use crate::params::Params;
 use crate::translator::Translator;
@@ -92,14 +93,30 @@ pub fn current_locale() -> Option<Locale> {
     SCOPE.try_with(|scope| scope.locale.clone()).ok()
 }
 
-/// The locale of the current request, or English outside one.
+/// The locale of the current request. Outside one, such as in a job or a console command, the
+/// application's default locale (`APP_LOCALE`), and English outside the application.
 #[must_use]
 pub fn locale() -> Locale {
-    current_locale().unwrap_or_else(Locale::english)
+    current_locale().unwrap_or_else(default_locale)
 }
 
-/// Translates a key into the current request's locale. Outside a request, and for a key with no
-/// translation, it returns the key.
+fn default_locale() -> Locale {
+    // `laravel::config()` panics outside the application, so ask whether we are inside first.
+    if laravel::context::Context::current().is_none() {
+        return Locale::english();
+    }
+    let config = laravel::config();
+
+    config
+        .get::<LocalizationConfig>()
+        .map_or_else(Locale::english, |localization| localization.default_locale.clone())
+}
+
+/// Translates a key into the current request's locale.
+///
+/// Outside a request, and for a key with no translation, it returns the key: a job or a console
+/// command translates with a [`Translator`], which it can resolve as a service, and the locale it
+/// means.
 ///
 /// ```
 /// use laravel_rust_localization::{Catalog, Locale, Scope, Translator, trans};

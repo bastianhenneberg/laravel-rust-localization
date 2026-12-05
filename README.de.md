@@ -143,7 +143,7 @@ let title = trans("messages.welcome");
 let greeting = trans_with("messages.greeting", [("name", user.name.as_str())]);
 ```
 
-Anderswo, etwa in einem Job der Warteschlange oder einem Konsolenbefehl, nimm einen `Translator` und gib die Sprache mit:
+Anderswo, etwa in einem Job der Warteschlange oder einem Konsolenbefehl, gibt es keinen Besucher: `locale()` ist deine Standardsprache (`APP_LOCALE`), und `trans` liefert den Schlüssel. Nimm einen `Translator` und gib die Sprache mit:
 
 ```rust
 use laravel_rust_localization::{Catalog, Locale, Translator};

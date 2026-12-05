@@ -143,7 +143,7 @@ let title = trans("messages.welcome");
 let greeting = trans_with("messages.greeting", [("name", user.name.as_str())]);
 ```
 
-Anywhere else, such as a queued job or a console command, use a `Translator` and pass the locale:
+Anywhere else, such as a queued job or a console command, there is no visitor: `locale()` is your default locale (`APP_LOCALE`), and `trans` returns the key. Use a `Translator` and pass the locale:
 
 ```rust
 use laravel_rust_localization::{Catalog, Locale, Translator};

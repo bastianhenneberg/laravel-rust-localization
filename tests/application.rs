@@ -1,0 +1,106 @@
+//! The package inside an application, as an application uses it.
+
+use laravel::foundation::ApplicationBuilder;
+use laravel::prelude::*;
+use laravel::testing::prelude::*;
+use laravel_rust_localization::{LocalizationExt, locale};
+
+#[laravel::input]
+#[validate(anyone)]
+struct Contact {
+    #[validate(required)]
+    name: String,
+    #[validate(required, email)]
+    email: String,
+}
+
+async fn store(Valid(_): Valid<Contact>) -> laravel::Result<&'static str> {
+    Ok("sent")
+}
+
+/// An application with localization in German and English, and a form that validates.
+fn configure() -> ApplicationBuilder {
+    Application::configure()
+        .for_testing(env!("CARGO_MANIFEST_DIR"))
+        .with_envs([("APP_LOCALES", "en,de"), ("LANG_PATH", "tests/fixtures/app-lang")])
+        .with_localization()
+        .with_routing(|routing, _| {
+            routing.web(|route| {
+                route.get("/contact", async || "form");
+                route.post("/contact", store);
+            });
+        })
+}
+
+fn create() -> Application {
+    configure().create()
+}
+
+/// The same application without this package, to compare with what the framework does itself.
+fn without_localization() -> Application {
+    Application::configure()
+        .for_testing(env!("CARGO_MANIFEST_DIR"))
+        .with_routing(|routing, _| {
+            routing.web(|route| {
+                route.get("/contact", async || "form");
+                route.post("/contact", store);
+            });
+        })
+        .create()
+}
+
+#[laravel::test(app = create)]
+async fn a_json_response_is_in_the_visitors_language_including_its_summary(app: Application) {
+    app.post("/contact")
+        .header("accept-language", "de")
+        .json(json!({ "name": "", "email": "nope" }))
+        .await
+        .assert_status(422)
+        .assert_exact_json(json!({
+            "message": "Das Feld name ist erforderlich. (und 1 weiterer Fehler)",
+            "errors": {
+                "name": ["Das Feld name ist erforderlich."],
+                "email": ["Das Feld email muss eine gültige E-Mail-Adresse sein."],
+            },
+        }));
+
+    app.post("/contact")
+        .header("accept-language", "de")
+        .json(json!({ "name": "Ada", "email": "nope" }))
+        .await
+        .assert_json_path("message", "Das Feld email muss eine gültige E-Mail-Adresse sein.");
+}
+
+#[laravel::test(app = create)]
+async fn an_english_json_response_reads_as_the_frameworks_own(app: Application) {
+    let body = json!({ "name": "", "email": "nope" });
+    let ours = app.post("/contact").header("accept-language", "en").json(&body).await;
+    let framework = without_localization().post("/contact").json(&body).await;
+
+    ours.assert_status(422);
+    framework.assert_status(422);
+    assert_eq!(ours.json(), framework.json());
+    assert_eq!(ours.json()["message"], "The name field is required. (and 1 more error)");
+}
+
+#[laravel::test(app = create)]
+async fn a_browser_form_goes_back_with_translated_errors_and_its_input(app: Application) {
+    app.get("/contact").await.assert_ok();
+
+    app.post("/contact")
+        .header("accept-language", "de")
+        .header("referer", "/contact")
+        .form([("name", ""), ("email", "ada@example.com")])
+        .await
+        .assert_redirect_to("/contact")
+        .assert_invalid_messages(&[("name", "Das Feld name ist erforderlich.")])
+        .assert_session_has_input("email", "ada@example.com");
+}
+
+#[laravel::test]
+async fn outside_a_request_the_locale_is_the_applications_default() {
+    let app = configure().with_envs([("APP_LOCALE", "de")]).create();
+
+    assert_eq!(app.scope(async || locale().tag()).await, "de");
+    assert_eq!(locale().tag(), "en", "outside the application");
+}

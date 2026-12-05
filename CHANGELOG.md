@@ -19,6 +19,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- Outside a request, such as in a job or a console command, `locale()` and the `locale()` view function are the
+  application's default locale (`APP_LOCALE`), not always English.
 - The `message` of a JSON validation response is in the visitor's language as a whole. It ended in the
   framework's English, as in `Das Feld name ist erforderlich. (and 1 more error)`, and stayed English when no
   error was recognised. Its wording is under `validation.summary` in English and German.
