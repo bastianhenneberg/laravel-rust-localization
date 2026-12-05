@@ -1,6 +1,6 @@
 [package]
 name = "laravel-rust-localization"
-version = "0.1.1"
+version = "0.2.0"
 edition = "2024"
 rust-version = "1.99"
 description = "Translations, locale detection and translated validation messages for Laravel for Rust applications."
@@ -39,7 +39,7 @@ fixed_decimal = "0.7"
 icu_provider = { version = "2", default-features = false, features = ["sync"] }
 laravel-rust = { version = "0.2.0", default-features = false }
 # Our own procedural macro, in this repository's `macros/`: a procedural macro has to be a crate of its own.
-laravel-rust-localization-macros = { version = "=0.1.1", path = "macros", optional = true }
+laravel-rust-localization-macros = { version = "=0.2.0", path = "macros", optional = true }
 # These three come with the framework already: serde to read and write a locale, serde_json to read the `lang/*.json`
 # files, tokio's task-local value for the language of the request being served.
 serde = "1"

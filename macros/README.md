@@ -7,7 +7,7 @@ along and re-exports `key!`.
 This is a community package. It is not made, maintained or endorsed by Laravel. Deutsch: [README.de.md](https://github.com/bastianhenneberg/laravel-rust-localization/blob/main/macros/README.de.md).
 
 ```toml
-laravel-rust-localization = { version = "0.1", features = ["macros"] }
+laravel-rust-localization = { version = "0.2", features = ["macros"] }
 ```
 
 ```rust,ignore
