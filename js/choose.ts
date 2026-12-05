@@ -22,7 +22,9 @@ export function choose(message: Message, count: number, locale: string): string 
         return exact;
     }
 
-    const form = new Intl.PluralRules(message['@locale'] ?? locale).select(count);
+    // Intl rounds to three decimals by default; the server reads every digit Rust writes.
+    const rules = new Intl.PluralRules(message['@locale'] ?? locale, { maximumFractionDigits: 100 });
+    const form = rules.select(count);
 
     return message[form] ?? message.other ?? '';
 }

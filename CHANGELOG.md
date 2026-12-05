@@ -19,7 +19,7 @@ Breaking: see [UPGRADE.md](UPGRADE.md) for what an application changes.
   number and fill `:count`; `Count` is any integer or floating-point number.
 - `Locale::plural_forms`, the forms a plural message must give in a language.
 - `js/choose.ts`, the browser's half: chooses an exported plural message's text with `Intl.PluralRules`, by the
-  rules of the language a fallback message came from (`@locale` in the export). The tests check it and the server
+  rules of the language a fallback message came from (`@locale` in the export) and with every decimal of the count. The tests check it and the server
   against the same numbers in seven languages.
 - `key!` treats a plural message as one key, and lets a regional locale such as `de-AT` fall back to `de`.
 

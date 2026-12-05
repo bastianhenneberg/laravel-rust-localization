@@ -200,6 +200,26 @@
    "locale": "ru",
    "count": 1.5,
    "form": "other"
+  },
+  {
+   "locale": "en",
+   "count": 1.0001,
+   "form": "other"
+  },
+  {
+   "locale": "de",
+   "count": 1.0001,
+   "form": "other"
+  },
+  {
+   "locale": "fr",
+   "count": 1.0001,
+   "form": "one"
+  },
+  {
+   "locale": "ru",
+   "count": 1.0001,
+   "form": "other"
   }
  ]
 }
