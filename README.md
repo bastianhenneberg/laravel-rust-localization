@@ -38,6 +38,7 @@ This package started as a copy of [`laravel-localization`](https://github.com/Ra
 | --- | --- | --- |
 | `inertia` | yes | Adds `inertia::shared`. |
 | `minijinja` | yes | Adds `t`, `locale` and `dir` to `MiniJinja` views. |
+| `macros` | no | Adds `key!`, keys checked against your language files at build time. |
 
 ## 1. Install
 
@@ -174,6 +175,18 @@ assert_eq!(translator.translate(&customer_locale, "mail.subject", [("name", "Ada
 ```
 
 The `Translator` is a service, so code can ask for it with `laravel::resolve::<Translator>()`. It is cheap to clone and safe to share between threads.
+
+### Keys checked at build time
+
+With the `macros` feature, `key!` checks a key against your language files while the application compiles:
+
+```rust,ignore
+use laravel_rust_localization::{key, trans};
+
+let title = trans(key!("messages.welcome"));
+```
+
+`key!("messages.welcome")` is just the text `"messages.welcome"`, but the build stops when a language under `lang/` doesn't translate it: a misspelled key, or a text only one language has, never reaches a visitor. The message names the languages that lack it. Name another directory, relative to your crate, as `key!("messages.welcome", lang = "resources/lang")`. Changing a language file rebuilds the code that uses its keys.
 
 ## Locale detection
 
@@ -366,8 +379,8 @@ Translating never fails: a missing key returns the key. Errors come from the edg
 ## Developing
 
 ```sh
-cargo clippy --all-targets --all-features --locked -- -D warnings
-cargo test --all-features --locked
+cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
+cargo test --workspace --all-features --locked
 cargo test --no-default-features --locked   # the core alone
 cargo deny check
 scripts/rust-like-ci.sh                      # CI's Rust jobs with the Rust CI pins, in Docker

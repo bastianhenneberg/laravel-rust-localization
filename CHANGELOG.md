@@ -36,6 +36,9 @@ All notable changes to this project are documented here. The format follows
 - A test that makes the framework write every validation message it can and checks that each is recognised, so
   a framework release that rewords one fails here instead of leaving it untranslated in an application.
 - `ValidationTranslator::summary`, the `message` of a JSON response in a locale.
+- `key!`, behind the new `macros` feature: a translation key checked against the application's language files
+  at build time, so a misspelled key or a text only one language has stops the build. It lives in the new crate
+  `laravel-rust-localization-macros`, since a procedural macro needs a crate of its own.
 - `PrefersLocale` and `in_locale_of`, to run work such as an email in the language its recipient chose, after
   Laravel's `HasLocalePreference`. The preference is matched like `Accept-Language`, so `de-AT` finds `de`.
 

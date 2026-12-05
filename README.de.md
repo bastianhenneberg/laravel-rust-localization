@@ -38,6 +38,7 @@ Dieses Paket begann als Kopie von [`laravel-localization`](https://github.com/Ra
 | --- | --- | --- |
 | `inertia` | ja | Fügt `inertia::shared` hinzu. |
 | `minijinja` | ja | Fügt `t`, `locale` und `dir` zu `MiniJinja`-Views hinzu. |
+| `macros` | nein | Fügt `key!` hinzu: Schlüssel, die beim Bauen gegen deine Sprachdateien geprüft werden. |
 
 ## 1. Installieren
 
@@ -174,6 +175,18 @@ assert_eq!(translator.translate(&customer_locale, "mail.subject", [("name", "Ada
 ```
 
 Der `Translator` ist ein Service, Code bekommt ihn mit `laravel::resolve::<Translator>()`. Er lässt sich billig klonen und sicher zwischen Threads teilen.
+
+### Beim Bauen geprüfte Schlüssel
+
+Mit dem Feature `macros` prüft `key!` einen Schlüssel gegen deine Sprachdateien, während die Anwendung kompiliert:
+
+```rust,ignore
+use laravel_rust_localization::{key, trans};
+
+let title = trans(key!("messages.welcome"));
+```
+
+`key!("messages.welcome")` ist einfach der Text `"messages.welcome"`, aber der Bau bricht ab, wenn eine Sprache unter `lang/` ihn nicht übersetzt: Ein vertippter Schlüssel oder ein Text, den nur eine Sprache hat, erreicht nie einen Besucher. Die Meldung nennt die Sprachen, denen er fehlt. Ein anderes Verzeichnis, relativ zu deinem Crate, nennst du so: `key!("messages.welcome", lang = "resources/lang")`. Ändert sich eine Sprachdatei, wird der Code neu gebaut, der ihre Schlüssel nutzt.
 
 ## Spracherkennung
 
@@ -366,8 +379,8 @@ Ein Wert in der Umgebung, der keine Sprache ist, etwa `APP_LOCALE=nope!`, oder e
 ## Entwickeln
 
 ```sh
-cargo clippy --all-targets --all-features --locked -- -D warnings
-cargo test --all-features --locked
+cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
+cargo test --workspace --all-features --locked
 cargo test --no-default-features --locked   # der Kern allein
 cargo deny check
 scripts/rust-like-ci.sh                      # die Rust-Jobs der CI mit deren Rust, in Docker

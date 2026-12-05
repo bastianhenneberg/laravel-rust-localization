@@ -1833,9 +1833,20 @@ version = "0.1.0"
 dependencies = [
  "icu_locale",
  "laravel-rust",
+ "laravel-rust-localization-macros",
  "serde",
  "serde_json",
  "tokio",
+]
+
+[[package]]
+name = "laravel-rust-localization-macros"
+version = "0.1.0"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "serde_json",
+ "syn 3.0.10",
 ]
 
 [[package]]

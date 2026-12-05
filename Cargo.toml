@@ -20,23 +20,33 @@ default = ["inertia", "minijinja"]
 inertia = ["laravel-rust/inertia"]
 # Adds the `t`, `locale` and `dir` functions to MiniJinja views.
 minijinja = ["laravel-rust/minijinja"]
+# Adds `key!`, translation keys checked against the language files at build time.
+macros = ["dep:laravel-rust-localization-macros"]
 
 [dependencies]
 # ICU4X's locales (Unicode-3.0), maintained by the Unicode Consortium: parses and normalises BCP 47 language tags
 # (`de-de` is `de-DE`) as `Accept-Language` sends them; the framework has no language tags.
 icu_locale = "2"
 laravel-rust = { version = "0.2.0", default-features = false }
+# Our own procedural macro, in this repository's `macros/`: a procedural macro has to be a crate of its own.
+laravel-rust-localization-macros = { version = "0.1.0", path = "macros", optional = true }
 # These three come with the framework already: serde to read and write a locale, serde_json to read the `lang/*.json`
 # files, tokio's task-local value for the language of the request being served.
 serde = "1"
 serde_json = "1"
 tokio = { version = "1", default-features = false, features = ["rt"] }
 
+[lints]
+workspace = true
+
+[workspace]
+members = ["macros"]
+
 [dev-dependencies]
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "sync", "time"] }
 
 # Lint set of the Pragmatic Rust Guidelines (M-STATIC-VERIFICATION), plus the rules of AGENTS.md.
-[lints.rust]
+[workspace.lints.rust]
 unsafe_code = "forbid"
 rust_2018_idioms = { level = "warn", priority = -1 }
 ambiguous_negative_literals = "warn"
@@ -46,7 +56,7 @@ redundant_lifetimes = "warn"
 trivial_numeric_casts = "warn"
 unused_lifetimes = "warn"
 
-[lints.clippy]
+[workspace.lints.clippy]
 cargo = { level = "warn", priority = -1 }
 complexity = { level = "warn", priority = -1 }
 correctness = { level = "warn", priority = -1 }

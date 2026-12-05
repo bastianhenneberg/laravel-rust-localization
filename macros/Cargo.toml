@@ -1,0 +1,27 @@
+[package]
+name = "laravel-rust-localization-macros"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.99"
+description = "The key! macro of laravel-rust-localization: translation keys checked against the language files at build time."
+license = "MIT"
+repository = "https://github.com/bastianhenneberg/laravel-rust-localization"
+readme = "README.md"
+keywords = ["laravel", "i18n", "localization", "translation", "macro"]
+categories = ["internationalization", "localization", "development-tools::procedural-macro-helpers"]
+include = ["/src/**", "/Cargo.toml", "/README.md", "/LICENSE"]
+
+[lib]
+proc-macro = true
+
+[dependencies]
+# The usual three for a procedural macro (MIT/Apache-2.0, maintained by David Tolnay): reading the macro's
+# arguments and writing its output. The framework's own macros use them too.
+proc-macro2 = "1"
+quote = "1"
+syn = { version = "3", default-features = false, features = ["parsing", "proc-macro", "printing"] }
+# Reads the language files, as the package does at runtime.
+serde_json = "1"
+
+[lints]
+workspace = true
