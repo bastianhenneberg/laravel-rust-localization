@@ -8,8 +8,26 @@ All notable changes to this project are documented here. The format follows
 
 Breaking: see [UPGRADE.md](UPGRADE.md) for what an application changes.
 
+### Added
+
+- Plural messages, after the Unicode standard: one text for each CLDR plural form of a language (`one`, `few`,
+  `many`, ...) plus texts for exact numbers such as `=0`, written as an object in the translation files. The
+  rules come from CLDR through ICU4X (`icu_plurals`), so every language chooses as the browser's
+  `Intl.PluralRules` does. Laravel's pipe syntax, whose positions follow its own table of languages, is not
+  supported.
+- `trans_choice`, `Translator::choice` and the `t_choice` view function choose a plural message's text by a
+  number and fill `:count`; `Count` is any integer or floating-point number.
+- `Locale::plural_forms`, the forms a plural message must give in a language.
+- `js/choose.ts`, the browser's half: chooses an exported plural message's text with `Intl.PluralRules`. The
+  tests check it and the server against the same numbers in seven languages.
+- `key!` treats a plural message as one key.
+
 ### Changed
 
+- A translation file's object of plural forms is one plural message, no longer a group of keys, and is checked
+  when it is loaded: a form the language needs but lacks, or one it doesn't use, stops the application with the
+  file, key, language and form named.
+- The JSON validation summary chooses `validation.summary.more_errors` by its language's plural rules.
 - `LocalizationConfig` is a configuration section of the framework (`#[derive(Section)]`), read by the
   provider with `config.discover`. Its defaults and `from_env` come from the derive, and its fields say which
   variable they read.

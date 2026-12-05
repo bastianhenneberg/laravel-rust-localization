@@ -1,0 +1,36 @@
+# Upgrading
+
+Deutsch: [UPGRADE.de.md](UPGRADE.de.md).
+
+## From 0.1 to 0.2
+
+### Translation files: objects of plural forms are plural messages now
+
+An object whose names are all CLDR plural forms (`zero`, `one`, `two`, `few`, `many`, `other`) or exact numbers (`=0`), with texts as values, is read as one plural message, no longer as a group of keys:
+
+```json
+{"roles": {"one": ":count role", "other": ":count roles"}}
+```
+
+- In 0.1 this was two keys, `roles.one` and `roles.other`. Now it is one key, `roles`: choose its text with `trans_choice("roles", count, ())` or `Translator::choice`, and `trans("roles")` gives the `other` form. Search your code for keys ending in `.one`, `.other`, `.few` and so on.
+- Each language must give exactly the forms it uses, or the application stops at startup with the file, key, language and form named. English and German use `one` and `other`; `Locale::plural_forms` lists any language's.
+- On the client, the exported translations carry the object as before, so `translations.roles.one` still reads; choose by a number with [`js/choose.ts`](https://github.com/bastianhenneberg/laravel-rust-localization/blob/main/js/choose.ts) instead.
+- A test that compares the keys of two languages must treat such an object as one key: Polish gives `few` and `many` where German doesn't.
+
+### `LocalizationConfig::problems` is gone
+
+It has been empty since 0.1.1: the framework reports a variable that isn't a locale itself, at startup. Remove calls to it.
+
+### The configuration is a framework section
+
+`LocalizationConfig` derives the framework's `Section`. Its fields, defaults and variables are unchanged, so `with_localization_config` and `config.get::<LocalizationConfig>()` work as before. `LocalizationConfig::from_env` is the derive's now; it reads the same variables.
+
+### New, nothing to change
+
+- `trans_choice`, `Translator::choice`, the `Count` type and the `t_choice` view function.
+- `Locale::plural_forms`.
+- The JSON validation summary chooses `validation.summary.more_errors` by the number of further errors. If you override it in your language files, write it as a plural message.
+
+## From 0.1.0 to 0.1.1
+
+Nothing to change. `LocalizationConfig::problems` is deprecated and always empty.

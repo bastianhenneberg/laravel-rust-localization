@@ -1,0 +1,4 @@
+{
+    "roles": {"=0": "No roles", "one": ":count role", "other": ":count roles"},
+    "only_english": {"one": ":count thing", "other": ":count things"}
+}

@@ -398,12 +398,9 @@ impl ValidationTranslator {
         if more == 0 {
             return first.clone();
         }
-        let form = if more == 1 { "one" } else { "other" };
-        let suffix = self.translator.translate(
-            locale,
-            &format!("validation.summary.more_errors.{form}"),
-            [("count", more)],
-        );
+        let suffix = self
+            .translator
+            .choice(locale, "validation.summary.more_errors", more, ());
 
         format!("{first} {suffix}")
     }

@@ -1,0 +1,23 @@
+/**
+ * The frontend half of plural messages: picks the text for a number from a message the server
+ * exported, by the browser's `Intl.PluralRules`, which names the same CLDR forms as the server.
+ *
+ * Copy this file into your application, next to the function that fills `:name` placeholders.
+ */
+
+/** A translation as the server exports it: a text, or one text for each plural form and exact number. */
+export type Message = string | Readonly<Record<string, string>>;
+
+/** The text of `message` for `count` in `locale`: an exact form such as `=0` first, then the plural form. */
+export function choose(message: Message, count: number, locale: string): string {
+    if (typeof message === 'string') {
+        return message;
+    }
+
+    const exact = message[`=${count}`];
+    if (exact !== undefined) {
+        return exact;
+    }
+
+    return message[new Intl.PluralRules(locale).select(count)] ?? message.other ?? '';
+}

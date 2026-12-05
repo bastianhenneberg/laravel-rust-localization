@@ -7,13 +7,14 @@ use serde_json::Value;
 
 use crate::error::{LocalizationError, Result};
 use crate::locale::Locale;
+use crate::plural::{Message, Plural};
 
 /// The biggest translation file that is read. A translation file is text a person wrote; this only
 /// stops a mistake, such as pointing at a data dump, from filling memory.
 const MAX_FILE_BYTES: u64 = 8 * 1024 * 1024;
 
 /// One source of translations: a directory, an embedded folder, or a piece of JSON.
-type Layer = HashMap<Locale, HashMap<String, String>>;
+type Layer = HashMap<Locale, HashMap<String, Message>>;
 
 /// The translations of an application, by locale and key.
 ///
@@ -37,6 +38,21 @@ type Layer = HashMap<Locale, HashMap<String, String>>;
 ///
 /// `lang/en.json` holds keys as they are, and may nest groups, which become dotted keys.
 /// `lang/en/messages.json` holds the `messages` group, so its keys get a `messages.` prefix.
+///
+/// # Plural messages
+///
+/// A message that depends on a number has one text for each plural form of its language, as CLDR
+/// names them (`zero`, `one`, `two`, `few`, `many`, `other`), and may add texts for exact numbers:
+///
+/// ```json
+/// {"roles": {"=0": "No roles", "one": ":count role", "other": ":count roles"}}
+/// ```
+///
+/// An object whose names are all plural forms or exact numbers, with texts as values, is a plural
+/// message; any other object is a group. Each language must give exactly the forms it uses:
+/// English and German `one` and `other`, Polish `one`, `few`, `many` and `other`. A missing form,
+/// or one the language doesn't use, is an error that names the file, the key, the language and the
+/// form, so it is found when the translations are loaded rather than on a page.
 #[derive(Clone, Debug, Default)]
 pub struct Catalog {
     layers: Vec<Layer>,
@@ -166,12 +182,8 @@ impl Catalog {
     }
 
     /// The text for a key in exactly this locale, from the topmost layer that has it.
-    pub(crate) fn find(&self, locale: &Locale, key: &str) -> Option<&str> {
-        self.layers
-            .iter()
-            .rev()
-            .find_map(|layer| layer.get(locale)?.get(key))
-            .map(String::as_str)
+    pub(crate) fn find(&self, locale: &Locale, key: &str) -> Option<&Message> {
+        self.layers.iter().rev().find_map(|layer| layer.get(locale)?.get(key))
     }
 
     /// The first of several keys that exists in exactly this locale, checking the topmost layer for
@@ -180,7 +192,7 @@ impl Catalog {
     pub(crate) fn find_first(&self, locale: &Locale, keys: &[String]) -> Option<&str> {
         self.layers.iter().rev().find_map(|layer| {
             let texts = layer.get(locale)?;
-            keys.iter().find_map(|key| texts.get(key)).map(String::as_str)
+            keys.iter().find_map(|key| texts.get(key)).map(Message::text)
         })
     }
 
@@ -190,12 +202,12 @@ impl Catalog {
         self.layers.iter().flat_map(|layer| layer.keys().cloned()).collect()
     }
 
-    /// Every key translated into exactly this locale, with its text from the topmost layer.
-    pub(crate) fn entries(&self, locale: &Locale) -> HashMap<&str, &str> {
+    /// Every key translated into exactly this locale, with its message from the topmost layer.
+    pub(crate) fn entries(&self, locale: &Locale) -> HashMap<&str, &Message> {
         let mut entries = HashMap::new();
         for layer in &self.layers {
             if let Some(texts) = layer.get(locale) {
-                entries.extend(texts.iter().map(|(key, text)| (key.as_str(), text.as_str())));
+                entries.extend(texts.iter().map(|(key, message)| (key.as_str(), message)));
             }
         }
 
@@ -270,7 +282,7 @@ fn flatten_into(layer: &mut Layer, locale: &Locale, group: Option<&str>, value: 
     let texts = layer.entry(locale.clone()).or_default();
     let prefix = group.map_or_else(String::new, str::to_owned);
     for (key, value) in root {
-        flatten(texts, &join(&prefix, key), value, path)?;
+        flatten(texts, locale, &join(&prefix, key), value, path)?;
     }
 
     Ok(())
@@ -284,22 +296,28 @@ fn join(prefix: &str, key: &str) -> String {
     }
 }
 
-fn flatten(texts: &mut HashMap<String, String>, key: &str, value: &Value, path: &Path) -> Result<()> {
+fn flatten(texts: &mut HashMap<String, Message>, locale: &Locale, key: &str, value: &Value, path: &Path) -> Result<()> {
+    let invalid = |message: String| LocalizationError::InvalidFile {
+        path: path.to_owned(),
+        message,
+    };
     match value {
         Value::String(text) => {
-            texts.insert(key.to_owned(), text.clone());
+            texts.insert(key.to_owned(), Message::Text(text.clone()));
             Ok(())
         }
         Value::Object(group) => {
+            if let Some(plural) = Plural::read(group, locale) {
+                let plural = plural.map_err(|problem| invalid(format!("`{key}` in {} {problem}", locale.tag())))?;
+                texts.insert(key.to_owned(), Message::Plural(Box::new(plural)));
+                return Ok(());
+            }
             for (name, value) in group {
-                flatten(texts, &join(key, name), value, path)?;
+                flatten(texts, locale, &join(key, name), value, path)?;
             }
             Ok(())
         }
-        _ => Err(LocalizationError::InvalidFile {
-            path: path.to_owned(),
-            message: format!("`{key}` must be text or a group of texts"),
-        }),
+        _ => Err(invalid(format!("`{key}` must be text or a group of texts"))),
     }
 }
 
@@ -312,7 +330,7 @@ mod tests {
     }
 
     fn text(catalog: &Catalog, tag: &str, key: &str) -> Option<String> {
-        catalog.find(&locale(tag), key).map(str::to_owned)
+        catalog.find(&locale(tag), key).map(|message| message.text().to_owned())
     }
 
     #[test]

@@ -37,7 +37,7 @@ Dieses Paket begann als Kopie von [`laravel-localization`](https://github.com/Ra
 | Feature | Standard | Was es tut |
 | --- | --- | --- |
 | `inertia` | ja | Fügt `inertia::shared` hinzu. |
-| `minijinja` | ja | Fügt `t`, `locale` und `dir` zu `MiniJinja`-Views hinzu. |
+| `minijinja` | ja | Fügt `t`, `t_choice`, `locale` und `dir` zu `MiniJinja`-Views hinzu. |
 | `macros` | nein | Fügt `key!` hinzu: Schlüssel, die beim Bauen gegen deine Sprachdateien geprüft werden. |
 
 ## 1. Installieren
@@ -131,6 +131,32 @@ Ein Platzhalter ist ein Doppelpunkt und ein Name. Für einen Wert namens `name`:
 
 Ein Platzhalter ohne Wert bleibt stehen, `Time: 10:30` bleibt also unberührt. Die Vorlage wird einmal gelesen, ein Wert, der zufällig `:etwas` enthält, wird nie noch einmal ersetzt.
 
+### Pluralformen
+
+Ein Text, der von einer Zahl abhängt, gibt einen Text für jede Pluralform seiner Sprache an, unter den Namen aus CLDR, und kann Texte für genaue Zahlen hinzufügen:
+
+```json
+{
+    "roles": {"=0": "Keine Rollen", "one": ":count Rolle", "other": ":count Rollen"}
+}
+```
+
+```json
+{
+    "roles": {"one": ":count rola", "few": ":count role", "many": ":count ról", "other": ":count roli"}
+}
+```
+
+Jede Sprache gibt genau die Formen an, die sie nutzt: Englisch und Deutsch `one` und `other`, Französisch `one`, `many` und `other`, Polnisch `one`, `few`, `many` und `other`, Arabisch alle sechs (`zero`, `one`, `two`, `few`, `many`, `other`), Japanisch nur `other`. `Locale::plural_forms` zählt sie auf. Fehlt eine Form oder steht eine da, die die Sprache nicht nutzt, startet die Anwendung nicht, und die Meldung nennt Datei, Schlüssel, Sprache und Form:
+
+```text
+invalid translation file lang/pl/app.json: `app.roles` in pl lacks the plural form `few`, `many` (pl uses one, few, many, other)
+```
+
+Ein Objekt ist eine Pluralnachricht, wenn alle seine Namen Pluralformen oder genaue Zahlen (`=0`, `=12`) und alle seine Werte Texte sind; jedes andere Objekt ist eine Gruppe von Schlüsseln. Ein einfacher Text geht auch: Er gilt für jede Zahl, wie in einer Sprache ohne Pluralformen.
+
+Laravel schreibt Pluralformen als `"{0} Keine Rollen|{1} :count Rolle|[2,*] :count Rollen"`, eine Liste, deren Positionen Laravels eigener Sprachtabelle folgen. Dieses Paket folgt stattdessen dem Unicode-Standard, wie ICU `MessageFormat` und `Intl.PluralRules` im Browser: Die Formen haben Namen, die Regeln kommen über ICU4X aus CLDR, und Server und Browser wählen für dieselbe Zahl dieselbe Form.
+
 ### Rückfälle
 
 Für `de-AT` wird ein Schlüssel in `de-AT` gesucht, dann in `de`, dann in einem eigenen Rückfall aus `TranslatorBuilder::fallback`, dann in der Rückfallsprache (`en`) und deren Eltern. Die erste Sprache mit dem Schlüssel gewinnt.
@@ -175,6 +201,25 @@ assert_eq!(translator.translate(&customer_locale, "mail.subject", [("name", "Ada
 ```
 
 Der `Translator` ist ein Service, Code bekommt ihn mit `laravel::resolve::<Translator>()`. Er lässt sich billig klonen und sicher zwischen Threads teilen.
+
+### Nach einer Zahl wählen
+
+`trans_choice` und `Translator::choice` wählen den Text einer Pluralnachricht nach einer Zahl, wie Laravels `trans_choice`, und setzen sie für `:count` ein:
+
+```rust
+use laravel_rust_localization::{Catalog, Locale, Translator};
+
+let mut catalog = Catalog::new();
+catalog.add_json(&"de".parse().unwrap(), None, r#"{"roles": {"=0": "Keine Rollen", "one": ":count Rolle", "other": ":count Rollen"}}"#).unwrap();
+let translator = Translator::builder().catalog(catalog).build();
+let de: Locale = "de".parse().unwrap();
+
+assert_eq!(translator.choice(&de, "roles", 0, ()), "Keine Rollen");
+assert_eq!(translator.choice(&de, "roles", 1, ()), "1 Rolle");
+assert_eq!(translator.choice(&de, "roles", 2.5, ()), "2.5 Rollen");
+```
+
+Die Zahl kann jede Ganz- oder Gleitkommazahl sein. Eine genaue Form wie `=0` geht den Pluralformen vor. Eine Nachricht, die über einen Fallback gefunden wird, wird nach den Regeln der Sprache gewählt, in der sie geschrieben ist. `trans` und `translate` geben die Form `other` einer Pluralnachricht.
 
 ### Beim Bauen geprüfte Schlüssel
 
@@ -307,9 +352,10 @@ Mit dem Feature `minijinja` fügt der Provider deinen Templates diese hinzu:
 <html lang="{{ locale() }}" dir="{{ dir() }}">
 
 {{ t("messages.greeting", name=user.name) }}
+{{ t_choice("messages.roles", roles|length) }}
 ```
 
-`t` nimmt seine Platzhalter als benannte Argumente. `dir()` ist `rtl` für Arabisch, Hebräisch, Persisch und ähnliche, sonst `ltr`. Die Ausgabe wird escapt wie jeder andere Ausdruck. Eine Übersetzung mit HTML braucht `|safe`, aber **wende `|safe` nie auf einen `t()`-Aufruf an, dessen Platzhalter aus Benutzereingaben kommt**: Der Wert landet dann unescapt im HTML.
+`t` und `t_choice` nehmen ihre Platzhalter als benannte Argumente. `dir()` ist `rtl` für Arabisch, Hebräisch, Persisch und ähnliche, sonst `ltr`. Die Ausgabe wird escapt wie jeder andere Ausdruck. Eine Übersetzung mit HTML braucht `|safe`, aber **wende `|safe` nie auf einen `t()`-Aufruf an, dessen Platzhalter aus Benutzereingaben kommt**: Der Wert landet dann unescapt im HTML.
 
 ## Inertia
 
@@ -326,6 +372,18 @@ impl inertia::Middleware for HandleInertiaRequests {
 ```
 
 Die Props sind `locale`, `fallbackLocale`, `dir`, `locales`, `localeSwitcher` (ob es mehr als eine Sprache zur Wahl gibt) und `translations`. Nenne die Gruppen, die du brauchst, statt jeder Seite jede Übersetzung zu schicken.
+
+### Pluralformen im Browser
+
+Die exportierten Übersetzungen behalten eine Pluralnachricht als Ganzes, als `{"one": ":count Rolle", "other": ":count Rollen"}`. [`js/choose.ts`](https://github.com/bastianhenneberg/laravel-rust-localization/blob/main/js/choose.ts) wählt ihren Text mit `Intl.PluralRules` des Browsers, das dieselben Formen benennt; kopiere die Datei neben die Funktion, die deine Platzhalter füllt:
+
+```ts
+import { choose, type Message } from '@/lib/choose';
+
+const text = choose(translations.app.roles as Message, roles.length, locale);
+```
+
+Die Tests des Pakets prüfen Browser und Server gegen dieselbe Liste von Zahlen in Englisch, Deutsch, Französisch, Polnisch, Russisch, Arabisch und Japanisch. Ein Test, der die Schlüssel zweier Sprachen vergleicht, muss eine Pluralnachricht als einen Schlüssel behandeln: Deutsch und Polnisch geben verschiedene Formen derselben Nachricht an. `Locale::plural_forms` sagt, welche Formen eine Sprache braucht.
 
 ## Ohne Inertia
 
@@ -372,7 +430,7 @@ Ein Wert in der Umgebung, der keine Sprache ist, etwa `APP_LOCALE=nope!`, oder e
 
 ## Grenzen
 
-- **Keine Pluralformen und keine Zahlen-, Datums- oder Währungsformate.** Schreib in deinen Übersetzungen einen Satz je Fall.
+- **Keine Zahlen-, Datums- oder Währungsformate.** `:count` ist die Zahl, wie Rust sie schreibt, etwa `1000` oder `2.5`, nicht `1.000` oder `2,5`. Pluralnachrichten sind Grundzahlen („3 Rollen“); Ordnungszahlen („3.“) und Bereiche („1–3 Rollen“) werden nicht unterstützt.
 - **Keine übersetzten Routen.** Die Sprache kommt aus Query, Cookie oder Browser, nie aus dem URL-Pfad.
 - **Die Übersetzung der Validierung hängt am Wortlaut des Frameworks.** Sie erkennt die englischen Meldungen von `laravel-rust` 0.2. Ein neueres Framework, das eine Meldung umformuliert, braucht hier ein passendes Update. Die Tests des Pakets lassen das Framework jede Meldung schreiben, die es kann, und schlagen fehl, wenn eine nicht erkannt wird; eine Umformulierung fällt also vor einem Release auf, nicht in deiner Anwendung. Nur die Regeln, die eine Datenbank, einen angemeldeten Benutzer oder eine hochgeladene Datei brauchen (`unique`, `current_password`, `file`, `image`, `mimes`, `extensions`, `min_kilobytes`, `max_kilobytes`), werden allein über ihren Wortlaut verglichen.
 

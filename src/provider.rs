@@ -103,7 +103,7 @@ fn offered(config: &LocalizationConfig, translated: &BTreeSet<Locale>) -> (Vec<L
 /// It reads the `lang` directory, installs the [`DetectLocale`] middleware for every request,
 /// registers the [`Translator`] and [`Detector`] as services (take them as `Inject<Translator>`),
 /// and translates the framework's validation messages. With the `minijinja` feature it also adds
-/// the `t`, `locale`, and `dir` functions to views.
+/// the `t`, `t_choice`, `locale`, and `dir` functions to views.
 ///
 /// Use [`LocalizationExt::with_localization`] to add it.
 #[derive(Debug)]

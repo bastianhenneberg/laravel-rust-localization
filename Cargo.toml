@@ -9,7 +9,7 @@ repository = "https://github.com/bastianhenneberg/laravel-rust-localization"
 readme = "README.md"
 keywords = ["laravel", "i18n", "localization", "translation", "locale"]
 categories = ["internationalization", "localization", "web-programming"]
-include = ["/src/**", "/resources/lang/**", "/Cargo.toml", "/README.md", "/LICENSE", "/CHANGELOG.md"]
+include = ["/src/**", "/resources/lang/**", "/Cargo.toml", "/README.md", "/LICENSE", "/CHANGELOG.md", "/UPGRADE.md"]
 
 [package.metadata.docs.rs]
 all-features = true
@@ -18,7 +18,7 @@ all-features = true
 default = ["inertia", "minijinja"]
 # Shares the locale and the chosen translation groups with Inertia pages.
 inertia = ["laravel-rust/inertia"]
-# Adds the `t`, `locale` and `dir` functions to MiniJinja views.
+# Adds the `t`, `t_choice`, `locale` and `dir` functions to MiniJinja views.
 minijinja = ["laravel-rust/minijinja"]
 # Adds `key!`, translation keys checked against the language files at build time.
 macros = ["dep:laravel-rust-localization-macros"]
@@ -27,6 +27,16 @@ macros = ["dep:laravel-rust-localization-macros"]
 # ICU4X's locales (Unicode-3.0), maintained by the Unicode Consortium: parses and normalises BCP 47 language tags
 # (`de-de` is `de-DE`) as `Accept-Language` sends them; the framework has no language tags.
 icu_locale = "2"
+# ICU4X's plural rules (Unicode-3.0), from the same project: which CLDR plural form (`one`, `few`, `many`, ...) a
+# number takes in a language, as `Intl.PluralRules` decides in the browser. Writing the rules of every language
+# by hand is what Laravel's own table does, and it gets languages wrong; the framework has no plural rules.
+icu_plurals = "2"
+# ICU4X's decimal numbers (Unicode-3.0), which `icu_plurals` brings along: reads a count such as `1.50` with its
+# visible digits, which some languages' plural rules look at.
+fixed_decimal = "0.7"
+# Already a dependency of the two above. Its `sync` feature makes their data shareable between threads, so the
+# translator, which every request shares, can keep the plural rules it built.
+icu_provider = { version = "2", default-features = false, features = ["sync"] }
 laravel-rust = { version = "0.2.0", default-features = false }
 # Our own procedural macro, in this repository's `macros/`: a procedural macro has to be a crate of its own.
 laravel-rust-localization-macros = { version = "=0.1.1", path = "macros", optional = true }

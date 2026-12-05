@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs the steps of CI's Rust and Core alone jobs with the Rust they use: .github/rust-version, in
+# Runs the steps of CI's Rust, Core alone and Frontend jobs with the Rust they use: .github/rust-version, in
 # the official rust image. The local toolchain may be another one, and a
 # newer clippy finds what an older one doesn't. `scripts/rust-like-ci.sh 1.101.0` tries another version,
 # as before raising .github/rust-version.
@@ -34,3 +34,7 @@ docker run --rm --user "$(id -u):$(id -g)" \
         RUSTDOCFLAGS="-D warnings" step cargo doc --workspace --no-deps --all-features --locked
         step cargo package --workspace --locked
     '
+
+# CI's Frontend job, with the Node of this machine.
+echo "== node --test js/"
+node --test "$root/js/"

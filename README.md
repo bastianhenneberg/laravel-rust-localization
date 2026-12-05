@@ -37,7 +37,7 @@ This package started as a copy of [`laravel-localization`](https://github.com/Ra
 | Feature | Default | What it does |
 | --- | --- | --- |
 | `inertia` | yes | Adds `inertia::shared`. |
-| `minijinja` | yes | Adds `t`, `locale` and `dir` to `MiniJinja` views. |
+| `minijinja` | yes | Adds `t`, `t_choice`, `locale` and `dir` to `MiniJinja` views. |
 | `macros` | no | Adds `key!`, keys checked against your language files at build time. |
 
 ## 1. Install
@@ -131,6 +131,32 @@ A placeholder is a colon and a name. For a value named `name`:
 
 A placeholder with no value stays as written, so `Time: 10:30` is untouched. The template is read once, so a value that happens to contain `:something` is never expanded again.
 
+### Plural messages
+
+A text that depends on a number gives one text for each plural form of its language, under the names CLDR uses, and may add texts for exact numbers:
+
+```json
+{
+    "roles": {"=0": "No roles", "one": ":count role", "other": ":count roles"}
+}
+```
+
+```json
+{
+    "roles": {"one": ":count rola", "few": ":count role", "many": ":count ról", "other": ":count roli"}
+}
+```
+
+Each language gives exactly the forms it uses: English and German `one` and `other`, French `one`, `many` and `other`, Polish `one`, `few`, `many` and `other`, Arabic all six (`zero`, `one`, `two`, `few`, `many`, `other`), Japanese only `other`. `Locale::plural_forms` lists them. A missing form, or one the language doesn't use, stops the application at startup, and the message names the file, the key, the language and the form:
+
+```text
+invalid translation file lang/pl/app.json: `app.roles` in pl lacks the plural form `few`, `many` (pl uses one, few, many, other)
+```
+
+An object is a plural message when all its names are plural forms or exact numbers (`=0`, `=12`) and all its values are texts; any other object is a group of keys. A plain text works too: it is the same for every number, as in a language without plural forms.
+
+Laravel writes plurals as `"{0} No roles|{1} :count role|[2,*] :count roles"`, a list whose positions follow Laravel's own table of languages. This package follows the Unicode standard instead, as ICU `MessageFormat` and the browser's `Intl.PluralRules` do: the forms have names, the rules come from CLDR through ICU4X, and the server and the browser choose the same form for the same number.
+
 ### Fallbacks
 
 For `de-AT`, a key is looked up in `de-AT`, then `de`, then any custom fallback you set with `TranslatorBuilder::fallback`, then the fallback locale (`en`) and its parents. The first locale with the key wins.
@@ -175,6 +201,25 @@ assert_eq!(translator.translate(&customer_locale, "mail.subject", [("name", "Ada
 ```
 
 The `Translator` is a service, so code can ask for it with `laravel::resolve::<Translator>()`. It is cheap to clone and safe to share between threads.
+
+### Choosing by a number
+
+`trans_choice` and `Translator::choice` choose a plural message's text by a number, as Laravel's `trans_choice`, and fill `:count` with it:
+
+```rust
+use laravel_rust_localization::{Catalog, Locale, Translator};
+
+let mut catalog = Catalog::new();
+catalog.add_json(&"de".parse().unwrap(), None, r#"{"roles": {"=0": "Keine Rollen", "one": ":count Rolle", "other": ":count Rollen"}}"#).unwrap();
+let translator = Translator::builder().catalog(catalog).build();
+let de: Locale = "de".parse().unwrap();
+
+assert_eq!(translator.choice(&de, "roles", 0, ()), "Keine Rollen");
+assert_eq!(translator.choice(&de, "roles", 1, ()), "1 Rolle");
+assert_eq!(translator.choice(&de, "roles", 2.5, ()), "2.5 Rollen");
+```
+
+The number may be any integer or floating-point number. An exact form such as `=0` wins over the plural forms. A message found through a fallback is chosen by the rules of the language it is written in. `trans` and `translate` give a plural message's `other` form.
 
 ### Keys checked at build time
 
@@ -307,9 +352,10 @@ With the `minijinja` feature, the provider adds these to your templates:
 <html lang="{{ locale() }}" dir="{{ dir() }}">
 
 {{ t("messages.greeting", name=user.name) }}
+{{ t_choice("messages.roles", roles|length) }}
 ```
 
-`t` takes its placeholders as keyword arguments. `dir()` is `rtl` for Arabic, Hebrew, Persian and similar, and `ltr` otherwise. Output is escaped like any other expression. A translation that contains HTML needs `|safe`, but **never apply `|safe` to a `t()` call that has a placeholder filled from user input**: the value goes in unescaped.
+`t` and `t_choice` take their placeholders as keyword arguments. `dir()` is `rtl` for Arabic, Hebrew, Persian and similar, and `ltr` otherwise. Output is escaped like any other expression. A translation that contains HTML needs `|safe`, but **never apply `|safe` to a `t()` call that has a placeholder filled from user input**: the value goes in unescaped.
 
 ## Inertia
 
@@ -326,6 +372,18 @@ impl inertia::Middleware for HandleInertiaRequests {
 ```
 
 The props are `locale`, `fallbackLocale`, `dir`, `locales`, `localeSwitcher` (whether there is more than one locale to choose) and `translations`. Name the groups you need, rather than sending every translation to every page.
+
+### Plural messages in the browser
+
+The exported translations keep a plural message whole, as `{"one": ":count role", "other": ":count roles"}`. [`js/choose.ts`](https://github.com/bastianhenneberg/laravel-rust-localization/blob/main/js/choose.ts) chooses its text with the browser's `Intl.PluralRules`, which names the same forms; copy it next to the function that fills your placeholders:
+
+```ts
+import { choose, type Message } from '@/lib/choose';
+
+const text = choose(translations.app.roles as Message, roles.length, locale);
+```
+
+The package's tests check the browser and the server against the same list of numbers in English, German, French, Polish, Russian, Arabic and Japanese. A test that compares the keys of two languages must treat a plural message as one key: German and Polish give different forms of the same message. `Locale::plural_forms` tells which forms a language needs.
 
 ## Without Inertia
 
@@ -372,7 +430,7 @@ Translating never fails: a missing key returns the key. Errors come from the edg
 
 ## Limitations
 
-- **No plural messages and no number, date or currency formatting.** Write a sentence per case in your translations.
+- **No number, date or currency formatting.** `:count` is the number as Rust writes it, such as `1000` or `2.5`, not `1.000` or `2,5`. Plural messages are cardinal ("3 roles"); ordinals ("3rd") and ranges ("1–3 roles") are not supported.
 - **No translated routes.** The locale comes from the query, a cookie or the browser, never from the URL path.
 - **Validation translation depends on the framework's wording.** It recognises the English messages of `laravel-rust` 0.2. A newer framework that rewords a message needs a matching update here. The package's tests make the framework write every message it can and fail when one isn't recognised, so a rewording shows up before a release, not in your application. Only the rules that need a database, a signed-in user or an uploaded file (`unique`, `current_password`, `file`, `image`, `mimes`, `extensions`, `min_kilobytes`, `max_kilobytes`) are compared with their wording alone.
 

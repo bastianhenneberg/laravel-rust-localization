@@ -1,0 +1,205 @@
+{
+ "_comment": "Which CLDR plural form each number takes. The Rust tests check ICU4X against it, js/choose.test.ts checks the browser's Intl.PluralRules, so both sides choose the same text.",
+ "cases": [
+  {
+   "locale": "en",
+   "count": 0,
+   "form": "other"
+  },
+  {
+   "locale": "en",
+   "count": 1,
+   "form": "one"
+  },
+  {
+   "locale": "en",
+   "count": 2,
+   "form": "other"
+  },
+  {
+   "locale": "en",
+   "count": 1.5,
+   "form": "other"
+  },
+  {
+   "locale": "en",
+   "count": -1,
+   "form": "one"
+  },
+  {
+   "locale": "de",
+   "count": 0,
+   "form": "other"
+  },
+  {
+   "locale": "de",
+   "count": 1,
+   "form": "one"
+  },
+  {
+   "locale": "de",
+   "count": 2,
+   "form": "other"
+  },
+  {
+   "locale": "de",
+   "count": 21,
+   "form": "other"
+  },
+  {
+   "locale": "de",
+   "count": 1.5,
+   "form": "other"
+  },
+  {
+   "locale": "fr",
+   "count": 0,
+   "form": "one"
+  },
+  {
+   "locale": "fr",
+   "count": 1,
+   "form": "one"
+  },
+  {
+   "locale": "fr",
+   "count": 1.5,
+   "form": "one"
+  },
+  {
+   "locale": "fr",
+   "count": 2,
+   "form": "other"
+  },
+  {
+   "locale": "fr",
+   "count": 1000000,
+   "form": "many"
+  },
+  {
+   "locale": "pl",
+   "count": 1,
+   "form": "one"
+  },
+  {
+   "locale": "pl",
+   "count": 2,
+   "form": "few"
+  },
+  {
+   "locale": "pl",
+   "count": 4,
+   "form": "few"
+  },
+  {
+   "locale": "pl",
+   "count": 5,
+   "form": "many"
+  },
+  {
+   "locale": "pl",
+   "count": 12,
+   "form": "many"
+  },
+  {
+   "locale": "pl",
+   "count": 22,
+   "form": "few"
+  },
+  {
+   "locale": "pl",
+   "count": 25,
+   "form": "many"
+  },
+  {
+   "locale": "pl",
+   "count": 1.5,
+   "form": "other"
+  },
+  {
+   "locale": "ar",
+   "count": 0,
+   "form": "zero"
+  },
+  {
+   "locale": "ar",
+   "count": 1,
+   "form": "one"
+  },
+  {
+   "locale": "ar",
+   "count": 2,
+   "form": "two"
+  },
+  {
+   "locale": "ar",
+   "count": 3,
+   "form": "few"
+  },
+  {
+   "locale": "ar",
+   "count": 10,
+   "form": "few"
+  },
+  {
+   "locale": "ar",
+   "count": 11,
+   "form": "many"
+  },
+  {
+   "locale": "ar",
+   "count": 99,
+   "form": "many"
+  },
+  {
+   "locale": "ar",
+   "count": 100,
+   "form": "other"
+  },
+  {
+   "locale": "ar",
+   "count": 102,
+   "form": "other"
+  },
+  {
+   "locale": "ar",
+   "count": 103,
+   "form": "few"
+  },
+  {
+   "locale": "ja",
+   "count": 1,
+   "form": "other"
+  },
+  {
+   "locale": "ja",
+   "count": 2,
+   "form": "other"
+  },
+  {
+   "locale": "ru",
+   "count": 1,
+   "form": "one"
+  },
+  {
+   "locale": "ru",
+   "count": 3,
+   "form": "few"
+  },
+  {
+   "locale": "ru",
+   "count": 5,
+   "form": "many"
+  },
+  {
+   "locale": "ru",
+   "count": 21,
+   "form": "one"
+  },
+  {
+   "locale": "ru",
+   "count": 1.5,
+   "form": "other"
+  }
+ ]
+}

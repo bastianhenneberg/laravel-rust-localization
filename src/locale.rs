@@ -62,6 +62,26 @@ impl Locale {
         Ok(Self(locale))
     }
 
+    /// The plural forms the language uses, as CLDR names them, `other` last: what a
+    /// [plural message](crate::Catalog#plural-messages) must give in this locale.
+    ///
+    /// ```
+    /// use laravel_rust_localization::Locale;
+    ///
+    /// assert_eq!(Locale::parse("de")?.plural_forms(), ["one", "other"]);
+    /// assert_eq!(Locale::parse("pl")?.plural_forms(), ["one", "few", "many", "other"]);
+    /// assert_eq!(Locale::parse("ja")?.plural_forms(), ["other"]);
+    /// # Ok::<_, laravel_rust_localization::LocalizationError>(())
+    /// ```
+    #[must_use]
+    pub fn plural_forms(&self) -> Vec<&'static str> {
+        crate::plural::forms_of(self)
+    }
+
+    pub(crate) const fn as_icu(&self) -> &icu_locale::Locale {
+        &self.0
+    }
+
     /// English, `en`.
     #[must_use]
     pub fn english() -> Self {

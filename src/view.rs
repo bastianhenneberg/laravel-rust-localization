@@ -4,11 +4,13 @@ use laravel::view::minijinja::value::{Kwargs, Value};
 use laravel::view::minijinja::{Environment, Error};
 
 use crate::params::Params;
+use crate::plural::Count;
 use crate::scope::locale as current;
 
-/// Adds `t`, `locale`, and `dir`.
+/// Adds `t`, `t_choice`, `locale`, and `dir`.
 pub(crate) fn register(environment: &mut Environment<'static>) {
     environment.add_function("t", translate);
+    environment.add_function("t_choice", translate_choice);
     environment.add_function("locale", || current().tag());
     environment.add_function("dir", || if current().is_rtl() { "rtl" } else { "ltr" });
 }
@@ -37,6 +39,27 @@ fn translate(key: &str, kwargs: Kwargs) -> Result<String, Error> {
     let params = params(&kwargs)?;
 
     Ok(crate::trans_with(key, params))
+}
+
+/// `{{ t_choice("messages.roles", roles|length) }}`, with placeholders as for `t`.
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "MiniJinja hands keyword arguments over by value"
+)]
+fn translate_choice(key: &str, count: Value, kwargs: Kwargs) -> Result<String, Error> {
+    let params = params(&kwargs)?;
+    let count = match (i64::try_from(count.clone()), f64::try_from(count)) {
+        (Ok(whole), _) => Count::from(whole),
+        (_, Ok(number)) => Count::from(number),
+        _ => {
+            return Err(Error::new(
+                laravel::view::minijinja::ErrorKind::InvalidOperation,
+                "t_choice needs a number to choose by",
+            ));
+        }
+    };
+
+    Ok(crate::trans_choice(key, count, params))
 }
 
 #[cfg(test)]
@@ -112,6 +135,54 @@ mod tests {
                 .unwrap();
 
         assert_eq!(html, "Hello, &lt;script&gt;x&lt;&#x2f;script&gt;!");
+    }
+
+    #[tokio::test]
+    async fn t_choice_chooses_by_the_number() {
+        let mut catalog = Catalog::new();
+        catalog
+            .add_json(
+                &Locale::parse("de").unwrap(),
+                None,
+                r#"{"roles": {"=0": "Keine Rollen", "one": ":count Rolle von :name", "other": ":count Rollen von :name"}}"#,
+            )
+            .unwrap();
+        let translator = Translator::builder().catalog(catalog).build();
+        let mut environment = Environment::new();
+        register(&mut environment);
+        let render = |template: &'static str, context: serde_json::Value| {
+            let scope = Scope::new(translator.clone(), Locale::parse("de").unwrap());
+            let environment = environment.clone();
+            async move {
+                scope
+                    .run(async move { environment.render_str(template, context) })
+                    .await
+            }
+        };
+
+        assert_eq!(
+            render(r#"{{ t_choice("roles", 0) }}"#, json!({})).await.unwrap(),
+            "Keine Rollen"
+        );
+        assert_eq!(
+            render(
+                r#"{{ t_choice("roles", roles|length, name="Ada") }}"#,
+                json!({"roles": ["a"]})
+            )
+            .await
+            .unwrap(),
+            "1 Rolle von Ada"
+        );
+        assert_eq!(
+            render(r#"{{ t_choice("roles", 2.5, name="Bo") }}"#, json!({}))
+                .await
+                .unwrap(),
+            "2.5 Rollen von Bo"
+        );
+        let error = render(r#"{{ t_choice("roles", "many") }}"#, json!({}))
+            .await
+            .unwrap_err();
+        assert!(error.to_string().contains("t_choice needs a number"), "{error}");
     }
 
     #[tokio::test]

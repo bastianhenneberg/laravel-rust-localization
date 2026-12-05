@@ -3,12 +3,14 @@ use std::hash::Hash;
 use std::path::Path;
 use std::sync::{Arc, Mutex, PoisonError};
 
+use icu_plurals::PluralRules;
 use serde_json::{Map, Value};
 
 use crate::catalog::Catalog;
 use crate::error::Result;
 use crate::locale::Locale;
 use crate::params::{Params, substitute};
+use crate::plural::{self, Count, Message};
 
 type MissingHandler = Arc<dyn Fn(&Locale, &str) -> Option<String> + Send + Sync>;
 
@@ -89,6 +91,9 @@ struct Inner {
     other_chains: Cache<Locale, Arc<[Locale]>>,
     /// What [`Translator::export`] built, by locale and groups: every Inertia page asks for the same.
     exports: Cache<(Locale, Vec<String>), Arc<Value>>,
+    /// The plural rules of each locale with translations: a plural message is always chosen by the
+    /// rules of the locale it was found in.
+    plural_rules: HashMap<Locale, PluralRules>,
 }
 
 impl Translator {
@@ -144,25 +149,63 @@ impl Translator {
     /// Whether the key has a translation in the locale or anywhere in its fallback chain.
     #[must_use]
     pub fn has(&self, locale: &Locale, key: &str) -> bool {
-        self.find(locale, key).is_some()
+        self.find(locale, key, |_, _| ()).is_some()
     }
 
-    fn find(&self, locale: &Locale, key: &str) -> Option<&str> {
+    /// The message for a key, and the locale of the fallback chain it was found in, as `pick` sees it.
+    fn find<'a, T>(&'a self, locale: &Locale, key: &str, pick: impl Fn(&'a Message, &Locale) -> T) -> Option<T> {
         self.chain_of(locale)
             .iter()
-            .find_map(|each| self.0.catalog.find(each, key))
+            .find_map(|each| Some(pick(self.0.catalog.find(each, key)?, each)))
     }
 
     /// Translates a key, filling its `:name` placeholders.
     ///
     /// A key that has no translation anywhere in the fallback chain is returned as it is, or
-    /// replaced by the [missing-key handler](TranslatorBuilder::on_missing).
+    /// replaced by the [missing-key handler](TranslatorBuilder::on_missing). A plural message gives
+    /// its `other` form; use [`choice`](Self::choice) to choose by a number.
     #[must_use]
     pub fn translate(&self, locale: &Locale, key: &str, params: impl Into<Params>) -> String {
-        match self.find(locale, key) {
-            Some(text) => substitute(text, &params.into()),
+        match self.find(locale, key, |message, _| message) {
+            Some(message) => substitute(message.text(), &params.into()),
             None => self.missing(locale, key),
         }
+    }
+
+    /// Translates a plural message, choosing the text by a number, as Laravel's `trans_choice`.
+    ///
+    /// The number picks one of the message's [plural forms](Catalog#plural-messages) by the rules of
+    /// the language the message was found in, and fills `:count` unless `params` sets it. An exact
+    /// form such as `=0` wins over the plural forms. A plain text is the same for every number.
+    ///
+    /// ```
+    /// use laravel_rust_localization::{Catalog, Locale, Translator};
+    ///
+    /// let mut catalog = Catalog::new();
+    /// catalog.add_json(&Locale::parse("en")?, None, r#"{"roles": {"=0": "No roles", "one": ":count role", "other": ":count roles"}}"#)?;
+    /// catalog.add_json(&Locale::parse("pl")?, None, r#"{"roles": {"one": ":count rola", "few": ":count role", "many": ":count ról", "other": ":count roli"}}"#)?;
+    /// let translator = Translator::builder().catalog(catalog).build();
+    /// let (en, pl) = (Locale::parse("en")?, Locale::parse("pl")?);
+    ///
+    /// assert_eq!(translator.choice(&en, "roles", 0, ()), "No roles");
+    /// assert_eq!(translator.choice(&en, "roles", 1, ()), "1 role");
+    /// assert_eq!(translator.choice(&pl, "roles", 3, ()), "3 role");
+    /// assert_eq!(translator.choice(&pl, "roles", 5, ()), "5 ról");
+    /// # Ok::<_, laravel_rust_localization::LocalizationError>(())
+    /// ```
+    #[must_use]
+    pub fn choice(&self, locale: &Locale, key: &str, count: impl Into<Count>, params: impl Into<Params>) -> String {
+        let found = self.find(locale, key, |message, found_in| {
+            (message, self.0.plural_rules.get(found_in))
+        });
+        let Some((message, rules)) = found else {
+            return self.missing(locale, key);
+        };
+        let count = count.into();
+        let mut params = params.into();
+        params.insert("count", &count);
+
+        substitute(message.for_count(&count, rules), &params)
     }
 
     /// The text of the first of `keys` that is translated, looking through the locale's fallback
@@ -225,7 +268,7 @@ impl Translator {
 
         // Least specific first, so a more specific locale overwrites it; in key order, so the same
         // files always give the same result.
-        let mut texts: BTreeMap<&str, &str> = BTreeMap::new();
+        let mut texts: BTreeMap<&str, &Message> = BTreeMap::new();
         for each in self.chain_of(locale).iter().rev() {
             texts.extend(
                 self.0
@@ -237,8 +280,8 @@ impl Translator {
         }
 
         let mut root = Map::new();
-        for (key, text) in texts {
-            insert_nested(&mut root, key, Value::String(text.to_owned()));
+        for (key, message) in texts {
+            insert_nested(&mut root, key, message.to_json());
         }
 
         Value::Object(root)
@@ -406,8 +449,16 @@ impl TranslatorBuilder {
             })
             .collect();
 
+        let plural_rules = self
+            .catalog
+            .locales()
+            .into_iter()
+            .filter_map(|locale| Some((locale.clone(), plural::rules(&locale)?)))
+            .collect();
+
         Translator(Arc::new(Inner {
             catalog: self.catalog,
+            plural_rules,
             default_locale,
             fallback_locale,
             fallbacks: self.fallbacks,

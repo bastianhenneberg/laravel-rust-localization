@@ -1,1 +1,10 @@
-{"profile": {"saved": "Saved."}, "only_english": "Hi"}
+{
+    "profile": {
+        "saved": "Saved."
+    },
+    "only_english": "Hi",
+    "roles": {
+        "one": ":count role",
+        "other": ":count roles"
+    }
+}

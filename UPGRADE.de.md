@@ -1,0 +1,36 @@
+# Aktualisieren
+
+English: [UPGRADE.md](UPGRADE.md).
+
+## Von 0.1 auf 0.2
+
+### Übersetzungsdateien: Objekte aus Pluralformen sind jetzt Pluralnachrichten
+
+Ein Objekt, dessen Namen alle CLDR-Pluralformen (`zero`, `one`, `two`, `few`, `many`, `other`) oder genaue Zahlen (`=0`) sind und dessen Werte Texte sind, wird als eine Pluralnachricht gelesen, nicht mehr als Gruppe von Schlüsseln:
+
+```json
+{"roles": {"one": ":count Rolle", "other": ":count Rollen"}}
+```
+
+- In 0.1 waren das zwei Schlüssel, `roles.one` und `roles.other`. Jetzt ist es ein Schlüssel, `roles`: Wähle seinen Text mit `trans_choice("roles", count, ())` oder `Translator::choice`; `trans("roles")` gibt die Form `other`. Such in deinem Code nach Schlüsseln, die auf `.one`, `.other`, `.few` und so weiter enden.
+- Jede Sprache muss genau die Formen angeben, die sie nutzt, sonst startet die Anwendung nicht, und die Meldung nennt Datei, Schlüssel, Sprache und Form. Englisch und Deutsch nutzen `one` und `other`; `Locale::plural_forms` zählt die jeder Sprache auf.
+- Im Client tragen die exportierten Übersetzungen das Objekt wie bisher, `translations.roles.one` liest sich also weiter; nach einer Zahl wählst du stattdessen mit [`js/choose.ts`](https://github.com/bastianhenneberg/laravel-rust-localization/blob/main/js/choose.ts).
+- Ein Test, der die Schlüssel zweier Sprachen vergleicht, muss so ein Objekt als einen Schlüssel behandeln: Polnisch gibt `few` und `many` an, wo Deutsch es nicht tut.
+
+### `LocalizationConfig::problems` entfällt
+
+Es ist seit 0.1.1 leer: Das Framework meldet eine Variable, die keine Sprache ist, selbst beim Start. Entferne die Aufrufe.
+
+### Die Konfiguration ist ein Abschnitt des Frameworks
+
+`LocalizationConfig` leitet `Section` des Frameworks ab. Felder, Standardwerte und Variablen sind unverändert, `with_localization_config` und `config.get::<LocalizationConfig>()` funktionieren wie bisher. `LocalizationConfig::from_env` kommt jetzt aus dem Derive und liest dieselben Variablen.
+
+### Neu, ohne Änderung bei dir
+
+- `trans_choice`, `Translator::choice`, der Typ `Count` und die View-Funktion `t_choice`.
+- `Locale::plural_forms`.
+- Die Zusammenfassung einer JSON-Validierungsantwort wählt `validation.summary.more_errors` nach der Zahl der weiteren Fehler. Überschreibst du sie in deinen Sprachdateien, schreib sie als Pluralnachricht.
+
+## Von 0.1.0 auf 0.1.1
+
+Nichts zu ändern. `LocalizationConfig::problems` ist veraltet und immer leer.

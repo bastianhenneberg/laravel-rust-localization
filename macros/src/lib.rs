@@ -166,6 +166,7 @@ fn add_file(locale: &mut Locale, group: Option<&str>, path: &Path) -> Result<(),
 fn flatten(keys: &mut Vec<String>, prefix: &str, value: &Value) {
     match value {
         Value::String(_) => keys.push(prefix.to_owned()),
+        Value::Object(group) if is_plural(group) => keys.push(prefix.to_owned()),
         Value::Object(group) => {
             for (name, value) in group {
                 let key = if prefix.is_empty() {
@@ -178,6 +179,18 @@ fn flatten(keys: &mut Vec<String>, prefix: &str, value: &Value) {
         }
         _ => {}
     }
+}
+
+/// A plural message, such as `{"one": ":count role", "other": ":count roles"}`, is one key, as the
+/// package reads it: every value is a text, and every name a plural form or an exact `=N`.
+fn is_plural(group: &serde_json::Map<String, Value>) -> bool {
+    const FORMS: [&str; 6] = ["zero", "one", "two", "few", "many", "other"];
+
+    group.values().all(Value::is_string)
+        && group
+            .keys()
+            .all(|name| name.starts_with('=') || FORMS.contains(&name.as_str()))
+        && group.keys().any(|name| FORMS.contains(&name.as_str()))
 }
 
 #[cfg(test)]
@@ -201,6 +214,17 @@ mod tests {
 
         assert!(
             error.starts_with("`app.only_english` has no translation in de under "),
+            "{error}"
+        );
+    }
+
+    #[test]
+    fn a_plural_message_is_one_key() {
+        assert_eq!(translated_everywhere(&lang(), "app.roles").unwrap().len(), 4);
+
+        let error = translated_everywhere(&lang(), "app.roles.one").unwrap_err();
+        assert!(
+            error.starts_with("`app.roles.one` has no translation in de, en"),
             "{error}"
         );
     }

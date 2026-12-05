@@ -5,6 +5,7 @@ use std::sync::Arc;
 use crate::config::LocalizationConfig;
 use crate::locale::Locale;
 use crate::params::Params;
+use crate::plural::Count;
 use crate::translator::Translator;
 
 /// The translator and locale of the request being handled.
@@ -146,5 +147,31 @@ pub fn trans_with(key: &str, params: impl Into<Params>) -> String {
 
     SCOPE
         .try_with(|scope| scope.translator.translate(&scope.locale, key, params))
+        .unwrap_or_else(|_| key.to_owned())
+}
+
+/// Translates a plural message into the current request's locale, choosing its text by a number,
+/// as Laravel's `trans_choice`. See [`Translator::choice`].
+///
+/// ```
+/// use laravel_rust_localization::{Catalog, Locale, Scope, Translator, trans_choice};
+///
+/// # #[tokio::main(flavor = "current_thread")]
+/// # async fn main() -> Result<(), laravel_rust_localization::LocalizationError> {
+/// let mut catalog = Catalog::new();
+/// catalog.add_json(&Locale::parse("de")?, None, r#"{"roles": {"one": ":count Rolle", "other": ":count Rollen"}}"#)?;
+/// let translator = Translator::builder().catalog(catalog).build();
+///
+/// let scope = Scope::new(translator, Locale::parse("de")?);
+/// scope.run(async { assert_eq!(trans_choice("roles", 2, ()), "2 Rollen") }).await;
+/// # Ok(())
+/// # }
+/// ```
+#[must_use]
+pub fn trans_choice(key: &str, count: impl Into<Count>, params: impl Into<Params>) -> String {
+    let (count, params) = (count.into(), params.into());
+
+    SCOPE
+        .try_with(|scope| scope.translator.choice(&scope.locale, key, count, params))
         .unwrap_or_else(|_| key.to_owned())
 }
