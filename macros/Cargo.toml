@@ -1,6 +1,6 @@
 [package]
 name = "laravel-rust-localization-macros"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 rust-version = "1.99"
 description = "The key! macro of laravel-rust-localization: translation keys checked against the language files at build time."

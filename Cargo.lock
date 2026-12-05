@@ -1829,7 +1829,7 @@ dependencies = [
 
 [[package]]
 name = "laravel-rust-localization"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "icu_locale",
  "laravel-rust",
@@ -1841,7 +1841,7 @@ dependencies = [
 
 [[package]]
 name = "laravel-rust-localization-macros"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "proc-macro2",
  "quote",

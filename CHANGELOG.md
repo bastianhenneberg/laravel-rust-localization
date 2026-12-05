@@ -4,7 +4,19 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
 [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## 0.1.1 – 2026-12-05
+
+### Added
+
+- A test that makes the framework write every validation message it can and checks that each is recognised, so
+  a framework release that rewords one fails here instead of leaving it untranslated in an application.
+- `ValidationTranslator::summary`, the `message` of a JSON response in a locale.
+- `key!`, behind the new `macros` feature: a translation key checked against the application's language files
+  at build time, so a misspelled key or a text only one language has stops the build. It lives in the new crate
+  `laravel-rust-localization-macros`, since a procedural macro needs a crate of its own; it is released with this
+  one under the same version, and the feature brings it along.
+- `PrefersLocale` and `in_locale_of`, to run work such as an email in the language its recipient chose, after
+  Laravel's `HasLocalePreference`. The preference is matched like `Accept-Language`, so `de-AT` finds `de`.
 
 ### Changed
 
@@ -19,6 +31,10 @@ All notable changes to this project are documented here. The format follows
 - Of two validation templates that fit a message equally well, the first by rule name wins, whatever order
   the JSON parser keeps.
 
+### Deprecated
+
+- `LocalizationConfig::problems`: it is always empty, since the framework reports the variables itself.
+
 ### Fixed
 
 - Outside a request, such as in a job or a console command, `locale()` and the `locale()` view function are the
@@ -26,21 +42,6 @@ All notable changes to this project are documented here. The format follows
 - The `message` of a JSON validation response is in the visitor's language as a whole. It ended in the
   framework's English, as in `Das Feld name ist erforderlich. (and 1 more error)`, and stayed English when no
   error was recognised. Its wording is under `validation.summary` in English and German.
-
-### Deprecated
-
-- `LocalizationConfig::problems`: it is always empty, since the framework reports the variables itself.
-
-### Added
-
-- A test that makes the framework write every validation message it can and checks that each is recognised, so
-  a framework release that rewords one fails here instead of leaving it untranslated in an application.
-- `ValidationTranslator::summary`, the `message` of a JSON response in a locale.
-- `key!`, behind the new `macros` feature: a translation key checked against the application's language files
-  at build time, so a misspelled key or a text only one language has stops the build. It lives in the new crate
-  `laravel-rust-localization-macros`, since a procedural macro needs a crate of its own.
-- `PrefersLocale` and `in_locale_of`, to run work such as an email in the language its recipient chose, after
-  Laravel's `HasLocalePreference`. The preference is matched like `Accept-Language`, so `de-AT` finds `de`.
 
 ## 0.1.0 – 2026-12-04
 
