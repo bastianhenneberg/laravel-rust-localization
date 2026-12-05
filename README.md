@@ -248,7 +248,7 @@ English and German are **bundled** for all of the framework's rules. Override an
 The framework keeps no rule names once an error is built, so there is nothing to look a translation up by. This package knows the English template of every built-in rule, recognises which one produced a message, takes the values out of it, and writes it again from the translated template. So:
 
 - **A message your application wrote is left alone.** Only text that matches a known template is translated.
-- **The summary line is partly English.** The top-level `message` of a JSON response, such as `... (and 1 more error)`, is built by the framework, and its suffix stays English. The `errors` are all translated.
+- **The summary line is translated too.** The top-level `message` of a JSON response is the first error and how many follow, as the framework writes it in English: `Das Feld name ist erforderlich. (und 1 weiterer Fehler)`. Its wording is under `validation.summary`, so you can change it per language; `ValidationTranslator::summary` builds it for responses of your own.
 - **Rules with the same English text share a translation.** `exists`, `selected`, `one_of` and `not_one_of` all say "The selected :attribute is invalid.", so one translation serves them all. You can override it under any of those names.
 - **Other languages** fall back to the English wording for a rule that has no translation.
 

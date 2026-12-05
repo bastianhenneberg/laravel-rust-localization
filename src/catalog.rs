@@ -442,4 +442,16 @@ mod tests {
                 .contains("Bestätigung")
         );
     }
+
+    #[test]
+    fn the_bundled_languages_have_the_same_keys() {
+        let catalog = Catalog::bundled().unwrap();
+        let keys = |tag: &str| {
+            let mut keys: Vec<&str> = catalog.entries(&locale(tag)).into_keys().collect();
+            keys.sort_unstable();
+            keys
+        };
+
+        assert_eq!(keys("de"), keys("en"));
+    }
 }

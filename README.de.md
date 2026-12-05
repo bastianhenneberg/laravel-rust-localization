@@ -248,7 +248,7 @@ Englisch und Deutsch sind für alle Regeln des Frameworks **dabei**. Überschrei
 Das Framework behält keine Regelnamen, sobald ein Fehler gebaut ist, es gibt also nichts, wonach man eine Übersetzung suchen könnte. Dieses Paket kennt die englische Vorlage jeder eingebauten Regel, erkennt, welche eine Meldung erzeugt hat, nimmt die Werte heraus und schreibt sie mit der übersetzten Vorlage neu. Deshalb:
 
 - **Eine Meldung, die deine Anwendung selbst geschrieben hat, bleibt unberührt.** Übersetzt wird nur Text, der zu einer bekannten Vorlage passt.
-- **Die Zusammenfassung ist teils Englisch.** Das oberste `message` einer JSON-Antwort, etwa `... (and 1 more error)`, baut das Framework, und dieser Zusatz bleibt Englisch. Die `errors` sind alle übersetzt.
+- **Auch die Zusammenfassung ist übersetzt.** Das oberste `message` einer JSON-Antwort ist der erste Fehler und wie viele folgen, so wie das Framework es auf Englisch schreibt: `Das Feld name ist erforderlich. (und 1 weiterer Fehler)`. Der Wortlaut steht unter `validation.summary` und lässt sich je Sprache ändern; `ValidationTranslator::summary` baut ihn für eigene Antworten.
 - **Regeln mit demselben englischen Text teilen sich eine Übersetzung.** `exists`, `selected`, `one_of` und `not_one_of` sagen alle „The selected :attribute is invalid.“, eine Übersetzung gilt für alle. Überschreiben kannst du sie unter jedem dieser Namen.
 - **Andere Sprachen** fallen für eine Regel ohne Übersetzung auf den englischen Wortlaut zurück.
 

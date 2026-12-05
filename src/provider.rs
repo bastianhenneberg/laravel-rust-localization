@@ -139,20 +139,24 @@ impl ServiceProvider for LocalizationServiceProvider {
             // its input flashed. Anything else is left to the framework's own error page.
             app.errors()
                 .render::<InvalidInput, Response>(move |errors, request, status| {
+                    if status.is_server_error() {
+                        return None;
+                    }
                     // The locale the rest of the request used. Detecting it again from the request this
                     // renderer is given could differ: that request has already passed through the web
                     // group, which drops the plain locale cookie.
                     let locale = crate::current_locale().unwrap_or_else(|| detector.detect(request).locale);
-                    let translated = validation.translate(errors, &locale)?;
-                    if status.is_server_error() {
-                        return None;
-                    }
+                    let translated = validation.translate(errors, &locale);
 
                     if request.expects_json() {
-                        let body = serde_json::json!({ "message": translated.to_string(), "errors": translated });
+                        // The summary is the locale's even when no message was recognised.
+                        let errors = translated.as_ref().unwrap_or(errors);
+                        let body =
+                            serde_json::json!({ "message": validation.summary(errors, &locale), "errors": errors });
 
                         return Some((status, Json(body)).into_response());
                     }
+                    let translated = translated?;
                     if status != StatusCode::UNPROCESSABLE_ENTITY || request.session().is_err() {
                         return None;
                     }

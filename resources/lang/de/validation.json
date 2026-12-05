@@ -110,5 +110,12 @@
     "extensions": "Das Feld :attribute muss eine der folgenden Erweiterungen haben: :values.",
     "min_kilobytes": "Das Feld :attribute muss mindestens :min Kilobyte groß sein.",
     "max_kilobytes": "Das Feld :attribute darf nicht größer als :max Kilobyte sein.",
-    "invalid": "Das Feld :attribute ist ungültig."
+    "invalid": "Das Feld :attribute ist ungültig.",
+    "summary": {
+        "invalid": "Die angegebenen Daten sind ungültig.",
+        "more_errors": {
+            "one": "(und :count weiterer Fehler)",
+            "other": "(und :count weitere Fehler)"
+        }
+    }
 }

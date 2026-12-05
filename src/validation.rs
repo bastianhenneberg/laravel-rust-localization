@@ -358,6 +358,45 @@ impl ValidationTranslator {
 
         changed.then_some(translated)
     }
+
+    /// The `message` of a JSON response for these errors, in the locale: the first message and how
+    /// many follow, such as "Das Feld name ist erforderlich. (und 1 weiterer Fehler)". It reads as the
+    /// framework writes it in English, from `validation.summary` in the language files.
+    ///
+    /// ```
+    /// use laravel::validation::InvalidInput;
+    /// use laravel_rust_localization::{Locale, Translator, ValidationTranslator};
+    ///
+    /// let validation = ValidationTranslator::new(Translator::builder().bundled()?.build());
+    /// let errors = InvalidInput::new().with("name", "Das Feld name ist erforderlich.").with("email", "…");
+    ///
+    /// assert_eq!(
+    ///     validation.summary(&errors, &Locale::parse("de")?),
+    ///     "Das Feld name ist erforderlich. (und 1 weiterer Fehler)"
+    /// );
+    /// assert_eq!(validation.summary(&errors, &Locale::english()), errors.to_string());
+    /// # Ok::<_, laravel_rust_localization::LocalizationError>(())
+    /// ```
+    #[must_use]
+    pub fn summary(&self, errors: &InvalidInput, locale: &Locale) -> String {
+        let mut messages = errors.errors().values().flatten();
+        let Some(first) = messages.next() else {
+            return self.translator.translate(locale, "validation.summary.invalid", ());
+        };
+
+        let more = messages.count();
+        if more == 0 {
+            return first.clone();
+        }
+        let form = if more == 1 { "one" } else { "other" };
+        let suffix = self.translator.translate(
+            locale,
+            &format!("validation.summary.more_errors.{form}"),
+            [("count", more)],
+        );
+
+        format!("{first} {suffix}")
+    }
 }
 
 fn prefixed(keys: &[String]) -> Vec<String> {
@@ -417,8 +456,7 @@ mod tests {
         let templates = english();
         assert!(templates.len() > 100, "the bundled file lost templates");
 
-        for (key, template) in &templates {
-            let template = template.as_str().unwrap();
+        for (key, template) in templates.iter().filter_map(|(key, value)| Some((key, value.as_str()?))) {
             let (message, values) = fill(template);
             let (matcher, captured) = validation
                 .recognise(&message, "")

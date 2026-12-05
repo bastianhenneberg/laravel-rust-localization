@@ -4,6 +4,18 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
 [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Fixed
+
+- The `message` of a JSON validation response is in the visitor's language as a whole. It ended in the
+  framework's English, as in `Das Feld name ist erforderlich. (and 1 more error)`, and stayed English when no
+  error was recognised. Its wording is under `validation.summary` in English and German.
+
+### Added
+
+- `ValidationTranslator::summary`, the `message` of a JSON response in a locale.
+
 ## 0.1.0 – 2026-12-04
 
 First release, as a copy of [`laravel-localization`](https://github.com/RanaMoizHaider/laravel-localization)
