@@ -14,6 +14,8 @@ All notable changes to this project are documented here. The format follows
   validation templates are read once.
 - `Scope::with_supported` takes anything that becomes an `Arc<[Locale]>`, such as the `Vec<Locale>` it took
   before, so the middleware no longer copies the list for every request.
+- `APP_LOCALE`, `APP_FALLBACK_LOCALE` and `APP_LOCALES` are read as locales through the framework, which
+  stops the application at startup with every variable that isn't one, named next to the framework's own.
 - Of two validation templates that fit a message equally well, the first by rule name wins, whatever order
   the JSON parser keeps.
 
@@ -24,6 +26,10 @@ All notable changes to this project are documented here. The format follows
 - The `message` of a JSON validation response is in the visitor's language as a whole. It ended in the
   framework's English, as in `Das Feld name ist erforderlich. (and 1 more error)`, and stayed English when no
   error was recognised. Its wording is under `validation.summary` in English and German.
+
+### Deprecated
+
+- `LocalizationConfig::problems`: it is always empty, since the framework reports the variables itself.
 
 ### Added
 

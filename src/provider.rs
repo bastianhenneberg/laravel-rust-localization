@@ -118,14 +118,15 @@ impl ServiceProvider for LocalizationServiceProvider {
         let config = app.config().section::<LocalizationConfig>().clone();
         let base_path: PathBuf = app.config().app.base_path.clone();
 
-        let mut problems = config.problems().to_vec();
-        let built = build(&config, &base_path).unwrap_or_else(|error| Built {
+        let Built {
+            translator,
+            supported,
+            problems,
+        } = build(&config, &base_path).unwrap_or_else(|error| Built {
             translator: Translator::builder().build(),
             supported: vec![config.default_locale.clone()],
             problems: vec![error.to_string()],
         });
-        problems.extend(built.problems);
-        let (translator, supported) = (built.translator, built.supported);
         let detector = Detector::new(&config, supported);
 
         app.middleware()

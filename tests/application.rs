@@ -104,3 +104,20 @@ async fn outside_a_request_the_locale_is_the_applications_default() {
     assert_eq!(app.scope(async || locale().tag()).await, "de");
     assert_eq!(locale().tag(), "en", "outside the application");
 }
+
+#[test]
+fn a_variable_that_is_not_a_locale_stops_the_application() {
+    for (variable, value) in [
+        ("APP_LOCALE", "nope!"),
+        ("APP_FALLBACK_LOCALE", "nope!"),
+        ("APP_LOCALES", "en,nope!"),
+    ] {
+        let error = configure()
+            .with_envs([(variable, value)])
+            .try_create()
+            .expect_err("the application should not start")
+            .to_string();
+
+        assert!(error.contains(&format!("`{variable}` is set to `{value}`")), "{error}");
+    }
+}

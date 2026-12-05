@@ -1,7 +1,9 @@
 use std::path::PathBuf;
+use std::str::FromStr;
 
 use laravel::config::Env;
 
+use crate::error::LocalizationError;
 use crate::locale::Locale;
 
 /// Where the locale of a request can come from.
@@ -55,9 +57,6 @@ pub struct LocalizationConfig {
     /// English messages from your own validation rules, as `(rule name, template)`, so they can be
     /// translated too. See [`add_validation_template`](Self::add_validation_template).
     pub validation_templates: Vec<(String, String)>,
-    /// Problems found in the environment, such as an `APP_LOCALE` that isn't a locale. The provider
-    /// refuses to boot when this isn't empty, and says what is wrong.
-    pub(crate) problems: Vec<String>,
 }
 
 impl Default for LocalizationConfig {
@@ -74,50 +73,29 @@ impl Default for LocalizationConfig {
             bundled_validation: true,
             translate_validation: true,
             validation_templates: Vec::new(),
-            problems: Vec::new(),
         }
     }
 }
 
 impl LocalizationConfig {
     /// The defaults, with the `APP_LOCALE`, `APP_FALLBACK_LOCALE`, `APP_LOCALES`, and `LANG_PATH`
-    /// variables applied.
+    /// variables applied. A variable that isn't a locale, or a list with one, is left out, and the
+    /// framework refuses to start with the variable named.
     #[must_use]
     pub fn from_env(env: &Env) -> Self {
         let mut config = Self::default();
 
-        let mut locale = |variable: &str| -> Option<Locale> {
-            let value = env.get::<String>(variable)?;
-            if let Ok(locale) = Locale::parse(&value) {
-                Some(locale)
-            } else {
-                config.problems.push(format!(
-                    "{variable} is `{value}`, which is not a locale such as `en` or `pt-BR`"
-                ));
-                None
-            }
-        };
-        let default_locale = locale("APP_LOCALE");
-        let fallback_locale = locale("APP_FALLBACK_LOCALE");
-        if let Some(locale) = default_locale {
+        if let Some(locale) = env.get::<Locale>("APP_LOCALE") {
             config.default_locale = locale;
         }
-        if let Some(locale) = fallback_locale {
+        if let Some(locale) = env.get::<Locale>("APP_FALLBACK_LOCALE") {
             config.fallback_locale = locale;
         }
-
-        if let Some(list) = env.get::<String>("APP_LOCALES") {
-            for tag in list.split(',').map(str::trim).filter(|tag| !tag.is_empty()) {
-                match Locale::parse(tag) {
-                    Ok(locale) => config.supported.push(locale),
-                    Err(_) => config.problems.push(format!(
-                        "APP_LOCALES lists `{tag}`, which is not a locale such as `en` or `pt-BR`"
-                    )),
-                }
-            }
+        if let Some(Locales(locales)) = env.get::<Locales>("APP_LOCALES") {
+            config.supported = locales;
         }
-        if let Some(path) = env.get::<String>("LANG_PATH") {
-            config.lang_path = PathBuf::from(path);
+        if let Some(path) = env.get::<PathBuf>("LANG_PATH") {
+            config.lang_path = path;
         }
 
         config
@@ -131,9 +109,29 @@ impl LocalizationConfig {
         self
     }
 
-    /// The problems found in the environment: an empty list when it is fine.
+    /// The problems found in the environment: always empty now.
+    #[deprecated(
+        since = "0.1.1",
+        note = "the framework reports a variable that isn't a locale itself, and stops the application"
+    )]
     #[must_use]
     pub fn problems(&self) -> &[String] {
-        &self.problems
+        &[]
+    }
+}
+
+/// A comma-separated list of locales, such as `APP_LOCALES=en,de,pt-BR`.
+struct Locales(Vec<Locale>);
+
+impl FromStr for Locales {
+    type Err = LocalizationError;
+
+    fn from_str(list: &str) -> Result<Self, Self::Err> {
+        list.split(',')
+            .map(str::trim)
+            .filter(|tag| !tag.is_empty())
+            .map(Locale::parse)
+            .collect::<Result<_, _>>()
+            .map(Self)
     }
 }
