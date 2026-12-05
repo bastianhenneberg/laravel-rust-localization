@@ -35,6 +35,7 @@ docker run --rm --user "$(id -u):$(id -g)" \
         step cargo package --workspace --locked
     '
 
-# CI's Frontend job, with the Node of this machine.
-echo "== node --test js/"
-node --test "$root/js/"
+# CI's Frontend job, with the Node version it uses.
+node=$(sed -n 's/^ *node-version: *\([0-9]*\)$/\1/p' "$root/.github/workflows/ci.yml")
+echo "== node $node: node --test js/choose.test.ts"
+docker run --rm --user "$(id -u):$(id -g)" -v "$root:/work:ro" -w /work "node:$node" node --test js/choose.test.ts

@@ -61,7 +61,7 @@ jobs:
               with:
                   node-version: 24
             - name: Test
-              run: node --test js/
+              run: node --test js/choose.test.ts
 
     # The crate without any optional feature: what an application gets that turns them off.
     core:
