@@ -48,15 +48,17 @@ fn translate(key: &str, kwargs: Kwargs) -> Result<String, Error> {
 )]
 fn translate_choice(key: &str, count: Value, kwargs: Kwargs) -> Result<String, Error> {
     let params = params(&kwargs)?;
-    let count = match (i64::try_from(count.clone()), f64::try_from(count)) {
-        (Ok(whole), _) => Count::from(whole),
-        (_, Ok(number)) => Count::from(number),
-        _ => {
-            return Err(Error::new(
-                laravel::view::minijinja::ErrorKind::InvalidOperation,
-                "t_choice needs a number to choose by",
-            ));
-        }
+    let count = if let Ok(whole) = i64::try_from(count.clone()) {
+        Count::from(whole)
+    } else if let Ok(whole) = u64::try_from(count.clone()) {
+        Count::from(whole)
+    } else if let Ok(number) = f64::try_from(count) {
+        Count::from(number)
+    } else {
+        return Err(Error::new(
+            laravel::view::minijinja::ErrorKind::InvalidOperation,
+            "t_choice needs a number to choose by",
+        ));
     };
 
     Ok(crate::trans_choice(key, count, params))

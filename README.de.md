@@ -153,6 +153,8 @@ Jede Sprache gibt genau die Formen an, die sie nutzt: Englisch und Deutsch `one`
 invalid translation file lang/pl/app.json: `app.roles` in pl lacks the plural form `few`, `many` (pl uses one, few, many, other)
 ```
 
+Die Regeln sind die von CLDR, eingebaut in `icu_plurals`. Bringt ein Update davon ein neueres CLDR, das einer Sprache eine weitere Form gibt, nennt die Anwendung die fehlende Form beim Start; deine Tests laden die Übersetzungen auch, dort fällt es also zuerst auf.
+
 Ein Objekt ist eine Pluralnachricht, wenn alle seine Namen Pluralformen oder genaue Zahlen (`=0`, `=12`) und alle seine Werte Texte sind; jedes andere Objekt ist eine Gruppe von Schlüsseln. Ein einfacher Text geht auch: Er gilt für jede Zahl, wie in einer Sprache ohne Pluralformen.
 
 Laravel schreibt Pluralformen als `"{0} Keine Rollen|{1} :count Rolle|[2,*] :count Rollen"`, eine Liste, deren Positionen Laravels eigener Sprachtabelle folgen. Dieses Paket folgt stattdessen dem Unicode-Standard, wie ICU `MessageFormat` und `Intl.PluralRules` im Browser: Die Formen haben Namen, die Regeln kommen über ICU4X aus CLDR, und Server und Browser wählen für dieselbe Zahl dieselbe Form.
@@ -231,7 +233,7 @@ use laravel_rust_localization::{key, trans};
 let title = trans(key!("messages.welcome"));
 ```
 
-`key!("messages.welcome")` ist einfach der Text `"messages.welcome"`, aber der Bau bricht ab, wenn eine Sprache unter `lang/` ihn nicht übersetzt: Ein vertippter Schlüssel oder ein Text, den nur eine Sprache hat, erreicht nie einen Besucher. Die Meldung nennt die Sprachen, denen er fehlt. Ein anderes Verzeichnis, relativ zu deinem Crate, nennst du so: `key!("messages.welcome", lang = "resources/lang")`. Ändert sich eine Sprachdatei, wird der Code neu gebaut, der ihre Schlüssel nutzt.
+`key!("messages.welcome")` ist einfach der Text `"messages.welcome"`, aber der Bau bricht ab, wenn eine Sprache unter `lang/` ihn nicht übersetzt: Ein vertippter Schlüssel oder ein Text, den nur eine Sprache hat, erreicht nie einen Besucher. Die Meldung nennt die Sprachen, denen er fehlt. Ein anderes Verzeichnis, relativ zu deinem Crate, nennst du so: `key!("messages.welcome", lang = "resources/lang")`. Ändert sich eine Sprachdatei, wird der Code neu gebaut, der ihre Schlüssel nutzt; kommt eine hinzu, nicht, denn Rust kann kein Verzeichnis beobachten, also nach dem Hinzufügen einer Sprache neu bauen. Eine regionale Sprache wie `de-AT` darf weglassen, was `de` übersetzt, da sie zur Laufzeit darauf zurückfällt.
 
 ## Spracherkennung
 
@@ -375,7 +377,7 @@ Die Props sind `locale`, `fallbackLocale`, `dir`, `locales`, `localeSwitcher` (o
 
 ### Pluralformen im Browser
 
-Die exportierten Übersetzungen behalten eine Pluralnachricht als Ganzes, als `{"one": ":count Rolle", "other": ":count Rollen"}`. [`js/choose.ts`](https://github.com/bastianhenneberg/laravel-rust-localization/blob/main/js/choose.ts) wählt ihren Text mit `Intl.PluralRules` des Browsers, das dieselben Formen benennt; kopiere die Datei neben die Funktion, die deine Platzhalter füllt:
+Die exportierten Übersetzungen behalten eine Pluralnachricht als Ganzes, als `{"one": ":count Rolle", "other": ":count Rollen"}`. Kommt sie aus einer Fallback-Sprache, nennt sie diese unter `@locale`, damit nach deren Regeln gewählt wird. [`js/choose.ts`](https://github.com/bastianhenneberg/laravel-rust-localization/blob/main/js/choose.ts) wählt ihren Text mit `Intl.PluralRules` des Browsers, das dieselben Formen benennt; kopiere die Datei neben die Funktion, die deine Platzhalter füllt:
 
 ```ts
 import { choose, type Message } from '@/lib/choose';

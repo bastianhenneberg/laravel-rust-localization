@@ -153,6 +153,8 @@ Each language gives exactly the forms it uses: English and German `one` and `oth
 invalid translation file lang/pl/app.json: `app.roles` in pl lacks the plural form `few`, `many` (pl uses one, few, many, other)
 ```
 
+The rules are CLDR's, built into `icu_plurals`. When an update of it brings a newer CLDR that gives a language another form, the application names the missing form at startup; your tests load the translations too, so this shows up there first.
+
 An object is a plural message when all its names are plural forms or exact numbers (`=0`, `=12`) and all its values are texts; any other object is a group of keys. A plain text works too: it is the same for every number, as in a language without plural forms.
 
 Laravel writes plurals as `"{0} No roles|{1} :count role|[2,*] :count roles"`, a list whose positions follow Laravel's own table of languages. This package follows the Unicode standard instead, as ICU `MessageFormat` and the browser's `Intl.PluralRules` do: the forms have names, the rules come from CLDR through ICU4X, and the server and the browser choose the same form for the same number.
@@ -231,7 +233,7 @@ use laravel_rust_localization::{key, trans};
 let title = trans(key!("messages.welcome"));
 ```
 
-`key!("messages.welcome")` is just the text `"messages.welcome"`, but the build stops when a language under `lang/` doesn't translate it: a misspelled key, or a text only one language has, never reaches a visitor. The message names the languages that lack it. Name another directory, relative to your crate, as `key!("messages.welcome", lang = "resources/lang")`. Changing a language file rebuilds the code that uses its keys.
+`key!("messages.welcome")` is just the text `"messages.welcome"`, but the build stops when a language under `lang/` doesn't translate it: a misspelled key, or a text only one language has, never reaches a visitor. The message names the languages that lack it. Name another directory, relative to your crate, as `key!("messages.welcome", lang = "resources/lang")`. Changing a language file rebuilds the code that uses its keys; adding one doesn't, since Rust can't watch a directory, so build again after adding a language. A regional locale such as `de-AT` may leave out what `de` translates, as it falls back to it at runtime.
 
 ## Locale detection
 
@@ -375,7 +377,7 @@ The props are `locale`, `fallbackLocale`, `dir`, `locales`, `localeSwitcher` (wh
 
 ### Plural messages in the browser
 
-The exported translations keep a plural message whole, as `{"one": ":count role", "other": ":count roles"}`. [`js/choose.ts`](https://github.com/bastianhenneberg/laravel-rust-localization/blob/main/js/choose.ts) chooses its text with the browser's `Intl.PluralRules`, which names the same forms; copy it next to the function that fills your placeholders:
+The exported translations keep a plural message whole, as `{"one": ":count role", "other": ":count roles"}`. One that comes from a fallback language names it under `@locale`, so it is chosen by that language's rules. [`js/choose.ts`](https://github.com/bastianhenneberg/laravel-rust-localization/blob/main/js/choose.ts) chooses its text with the browser's `Intl.PluralRules`, which names the same forms; copy it next to the function that fills your placeholders:
 
 ```ts
 import { choose, type Message } from '@/lib/choose';

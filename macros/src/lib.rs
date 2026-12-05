@@ -20,7 +20,9 @@ use syn::{LitStr, Token};
 ///
 /// The directory is read as the package reads it: `lang/<locale>.json` holds keys as they are,
 /// `lang/<locale>/<group>.json` puts `<group>.` in front of them, and nested objects become dotted
-/// keys. A change to a file rebuilds the code that names one of its keys.
+/// keys. A change to a file rebuilds the code that names one of its keys; a new file doesn't,
+/// since Rust can't watch a directory, so build again after adding a language. A regional locale
+/// such as `de-AT` may leave out what its language, `de`, translates, as it falls back to it.
 ///
 /// ```compile_fail
 /// // No language has this key.
@@ -86,10 +88,16 @@ fn translated_everywhere(directory: &Path, key: &str) -> Result<Vec<PathBuf>, St
     if locales.is_empty() {
         return Err(format!("{} has no translation files", directory.display()));
     }
+    let has_key = |name: &str| {
+        locales
+            .get(name)
+            .is_some_and(|locale| locale.keys.iter().any(|each| each == key))
+    };
+    // As at runtime, `de-AT` without the key falls back to `de`.
     let missing: Vec<&str> = locales
-        .iter()
-        .filter(|(_, locale)| !locale.keys.iter().any(|each| each == key))
-        .map(|(name, _)| name.as_str())
+        .keys()
+        .filter(|name| !parents(name).any(has_key))
+        .map(String::as_str)
         .collect();
     if !missing.is_empty() {
         return Err(format!(
@@ -100,6 +108,11 @@ fn translated_everywhere(directory: &Path, key: &str) -> Result<Vec<PathBuf>, St
     }
 
     Ok(locales.into_values().flat_map(|locale| locale.files).collect())
+}
+
+/// A locale's name and those of its parents, most specific first: `zh-Hant-TW`, `zh-Hant`, `zh`.
+fn parents(name: &str) -> impl Iterator<Item = &str> {
+    std::iter::successors(Some(name), |name| name.rfind(['-', '_']).map(|end| &name[..end]))
 }
 
 /// What one locale's files hold.
@@ -241,18 +254,21 @@ mod tests {
 
     #[test]
     fn backups_and_hidden_folders_are_not_languages() {
-        let directory = std::env::temp_dir().join(format!("localization-macros-{}", std::process::id()));
-        for folder in ["en", "en.bak", ".git"] {
-            fs::create_dir_all(directory.join(folder)).unwrap();
-            fs::write(directory.join(folder).join("app.json"), r#"{"hi": "Hi"}"#).unwrap();
-        }
-        fs::write(directory.join("en.bak").join("app.json"), "{}").unwrap();
-        fs::write(directory.join("en.old.json"), "{}").unwrap();
+        let directory = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/backups");
 
-        let result = translated_everywhere(&directory, "app.hi");
-        let _ = fs::remove_dir_all(&directory);
+        assert_eq!(translated_everywhere(&directory, "app.hi").unwrap().len(), 1);
+    }
 
-        assert_eq!(result.unwrap().len(), 1);
+    #[test]
+    fn a_regional_locale_falls_back_to_its_language() {
+        let directory = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/regional");
+
+        assert_eq!(translated_everywhere(&directory, "app.hi").unwrap().len(), 2);
+        let error = translated_everywhere(&directory, "app.only_austrian").unwrap_err();
+        assert!(
+            error.starts_with("`app.only_austrian` has no translation in de under "),
+            "{error}"
+        );
     }
 
     #[test]

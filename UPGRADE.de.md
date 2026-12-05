@@ -15,7 +15,7 @@ Ein Objekt, dessen Namen alle CLDR-Pluralformen (`zero`, `one`, `two`, `few`, `m
 - In 0.1 waren das zwei Schlüssel, `roles.one` und `roles.other`. Jetzt ist es ein Schlüssel, `roles`: Wähle seinen Text mit `trans_choice("roles", count, ())` oder `Translator::choice`; `trans("roles")` gibt die Form `other`. Such in deinem Code nach Schlüsseln, die auf `.one`, `.other`, `.few` und so weiter enden.
 - Jede Sprache muss genau die Formen angeben, die sie nutzt, sonst startet die Anwendung nicht, und die Meldung nennt Datei, Schlüssel, Sprache und Form. Englisch und Deutsch nutzen `one` und `other`; `Locale::plural_forms` zählt die jeder Sprache auf.
 - Im Client tragen die exportierten Übersetzungen das Objekt wie bisher, `translations.roles.one` liest sich also weiter; nach einer Zahl wählst du stattdessen mit [`js/choose.ts`](https://github.com/bastianhenneberg/laravel-rust-localization/blob/main/js/choose.ts).
-- Ein Test, der die Schlüssel zweier Sprachen vergleicht, muss so ein Objekt als einen Schlüssel behandeln: Polnisch gibt `few` und `many` an, wo Deutsch es nicht tut.
+- Ein Test, der die Schlüssel zweier Sprachen vergleicht, muss so ein Objekt als einen Schlüssel behandeln: Polnisch gibt `few` und `many` an, wo Deutsch es nicht tut. Eine Pluralnachricht aus einer Fallback-Sprache trägt diese unter `@locale`; auch das dort überspringen.
 
 ### `LocalizationConfig::problems` entfällt
 

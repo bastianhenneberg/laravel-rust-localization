@@ -46,6 +46,10 @@ serde = "1"
 serde_json = "1"
 tokio = { version = "1", default-features = false, features = ["rt"] }
 
+[package.metadata.cargo-shear]
+# Only there to switch on its `sync` feature; see the dependency's comment.
+ignored = ["icu_provider"]
+
 [lints]
 workspace = true
 

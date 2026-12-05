@@ -5,7 +5,10 @@
  * Copy this file into your application, next to the function that fills `:name` placeholders.
  */
 
-/** A translation as the server exports it: a text, or one text for each plural form and exact number. */
+/**
+ * A translation as the server exports it: a text, or one text for each plural form and exact number. A plural
+ * message the page's language lacks comes from a fallback and names its own language under `@locale`.
+ */
 export type Message = string | Readonly<Record<string, string>>;
 
 /** The text of `message` for `count` in `locale`: an exact form such as `=0` first, then the plural form. */
@@ -19,5 +22,7 @@ export function choose(message: Message, count: number, locale: string): string 
         return exact;
     }
 
-    return message[new Intl.PluralRules(locale).select(count)] ?? message.other ?? '';
+    const form = new Intl.PluralRules(message['@locale'] ?? locale).select(count);
+
+    return message[form] ?? message.other ?? '';
 }

@@ -54,12 +54,24 @@ fn an_exact_number_wins_and_count_can_be_set_by_hand() {
 
 #[test]
 fn a_fallback_message_is_chosen_by_the_rules_of_its_own_language() {
-    // Polish has no `only_english`; the English text and English's rules are used, so 5 is `other`
-    // even though Polish would call it `many`.
+    let translator = translator();
+
+    // French and Russian have no `only_english`, and would call 0 and 21 `one`; English calls them
+    // `other`, and the English text is used.
+    assert_eq!(translator.choice(&locale("fr"), "app.only_english", 0, ()), "0 things");
     assert_eq!(
-        translator().choice(&locale("pl"), "app.only_english", 5, ()),
-        "5 things"
+        translator.choice(&locale("ru"), "app.only_english", 21, ()),
+        "21 things"
     );
+    assert_eq!(translator.choice(&locale("fr"), "app.only_english", 1, ()), "1 thing");
+}
+
+#[test]
+fn the_export_names_the_language_of_a_plural_message_from_a_fallback() {
+    let export = translator().export(&locale("pl"), &["app"]);
+
+    assert_eq!(export["app"]["only_english"]["@locale"], "en");
+    assert!(export["app"]["roles"].get("@locale").is_none(), "{export}");
 }
 
 #[test]
@@ -125,7 +137,7 @@ fn the_export_keeps_plural_messages_whole() {
         translator().export(&locale("de"), &["app"]),
         json!({"app": {
             "roles": {"=0": "Keine Rollen", "one": ":count Rolle", "other": ":count Rollen"},
-            "only_english": {"one": ":count thing", "other": ":count things"},
+            "only_english": {"one": ":count thing", "other": ":count things", "@locale": "en"},
         }})
     );
 }

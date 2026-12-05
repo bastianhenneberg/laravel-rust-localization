@@ -268,20 +268,24 @@ impl Translator {
 
         // Least specific first, so a more specific locale overwrites it; in key order, so the same
         // files always give the same result.
-        let mut texts: BTreeMap<&str, &Message> = BTreeMap::new();
-        for each in self.chain_of(locale).iter().rev() {
+        let chain = self.chain_of(locale);
+        let mut texts: BTreeMap<&str, (&Message, &Locale)> = BTreeMap::new();
+        for each in chain.iter().rev() {
             texts.extend(
                 self.0
                     .catalog
                     .entries(each)
                     .into_iter()
-                    .filter(|(key, _)| in_groups(key)),
+                    .filter(|(key, _)| in_groups(key))
+                    .map(|(key, message)| (key, (message, each))),
             );
         }
 
         let mut root = Map::new();
-        for (key, message) in texts {
-            insert_nested(&mut root, key, message.to_json());
+        for (key, (message, found_in)) in texts {
+            // A plural message from a fallback is chosen by its own language's rules, in the browser too.
+            let written_in = (found_in != locale).then_some(found_in);
+            insert_nested(&mut root, key, message.to_json(written_in));
         }
 
         Value::Object(root)

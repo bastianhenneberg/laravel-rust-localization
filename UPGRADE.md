@@ -15,7 +15,7 @@ An object whose names are all CLDR plural forms (`zero`, `one`, `two`, `few`, `m
 - In 0.1 this was two keys, `roles.one` and `roles.other`. Now it is one key, `roles`: choose its text with `trans_choice("roles", count, ())` or `Translator::choice`, and `trans("roles")` gives the `other` form. Search your code for keys ending in `.one`, `.other`, `.few` and so on.
 - Each language must give exactly the forms it uses, or the application stops at startup with the file, key, language and form named. English and German use `one` and `other`; `Locale::plural_forms` lists any language's.
 - On the client, the exported translations carry the object as before, so `translations.roles.one` still reads; choose by a number with [`js/choose.ts`](https://github.com/bastianhenneberg/laravel-rust-localization/blob/main/js/choose.ts) instead.
-- A test that compares the keys of two languages must treat such an object as one key: Polish gives `few` and `many` where German doesn't.
+- A test that compares the keys of two languages must treat such an object as one key: Polish gives `few` and `many` where German doesn't. A plural message that comes from a fallback language carries that language under `@locale`; skip it there too.
 
 ### `LocalizationConfig::problems` is gone
 

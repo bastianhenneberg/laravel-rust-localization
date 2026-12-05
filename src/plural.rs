@@ -94,11 +94,18 @@ impl Message {
         }
     }
 
-    /// The message as a translation file writes it.
-    pub(crate) fn to_json(&self) -> Value {
+    /// The message as a translation file writes it. A plural message found in another locale than
+    /// the one asked for names it under `@locale`, so the browser chooses by that language's rules.
+    pub(crate) fn to_json(&self, written_in: Option<&Locale>) -> Value {
         match self {
             Self::Text(text) => Value::String(text.clone()),
-            Self::Plural(plural) => plural.to_json(),
+            Self::Plural(plural) => {
+                let mut json = plural.to_json();
+                if let (Some(locale), Value::Object(object)) = (written_in, &mut json) {
+                    object.insert("@locale".to_owned(), Value::String(locale.tag()));
+                }
+                json
+            }
         }
     }
 }
@@ -136,9 +143,13 @@ impl Plural {
         for (name, text) in object {
             let text = text.as_str().unwrap_or_default().to_owned();
             if let Some(number) = name.strip_prefix('=') {
-                let number = number
+                let number: i128 = number
                     .parse()
-                    .map_err(|error| format!("`{name}` is not an exact whole number, such as `=0`: {error}"))?;
+                    .ok()
+                    .filter(|number| format!("={number}") == *name)
+                    .ok_or_else(|| {
+                        format!("has `{name}`, which is not an exact whole number written as `=0` or `=12`")
+                    })?;
                 exact.push((number, text));
             } else if let Some(category) = category_named(name) {
                 if !needed.contains(&category) {
@@ -348,8 +359,12 @@ mod tests {
     fn an_exact_form_must_be_a_whole_number() {
         assert_eq!(
             plural("en", json!({"=one": "x", "one": "y", "other": "z"})).unwrap_err(),
-            "`=one` is not an exact whole number, such as `=0`: invalid digit found in string"
+            "has `=one`, which is not an exact whole number written as `=0` or `=12`"
         );
+        for name in ["=01", "=+1", "=-0", "= 1"] {
+            let error = plural("en", json!({name: "x", "one": "y", "other": "z"})).unwrap_err();
+            assert!(error.starts_with(&format!("has `{name}`")), "{error}");
+        }
     }
 
     #[test]
@@ -380,5 +395,9 @@ mod tests {
         let roles = json!({"=0": "keine", "one": "eine", "other": "viele"});
 
         assert_eq!(plural("de", roles.clone()).unwrap().to_json(), roles);
+        assert_eq!(
+            Message::Plural(Box::new(plural("de", roles).unwrap())).to_json(Some(&locale("de")))["@locale"],
+            "de"
+        );
     }
 }

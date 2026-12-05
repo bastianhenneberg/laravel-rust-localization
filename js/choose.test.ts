@@ -26,3 +26,12 @@ test('an exact number wins, and a plain text is the same for every number', () =
     assert.equal(choose(roles, 2, 'de'), ':count Rollen');
     assert.equal(choose(':count 件', 3, 'ja'), ':count 件');
 });
+
+test('a message from a fallback language is chosen by that language, as on the server', () => {
+    const english = { '@locale': 'en', one: ':count thing', other: ':count things' };
+
+    // French and Russian call 0 and 21 `one`; English calls them `other`.
+    assert.equal(choose(english, 0, 'fr'), ':count things');
+    assert.equal(choose(english, 21, 'ru'), ':count things');
+    assert.equal(choose(english, 1, 'fr'), ':count thing');
+});
