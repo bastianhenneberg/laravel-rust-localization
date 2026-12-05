@@ -3,7 +3,7 @@
 use laravel::foundation::ApplicationBuilder;
 use laravel::prelude::*;
 use laravel::testing::prelude::*;
-use laravel_rust_localization::{LocalizationExt, locale};
+use laravel_rust_localization::{Locale, LocalizationExt, PrefersLocale, in_locale_of, locale};
 
 #[laravel::input]
 #[validate(anyone)]
@@ -28,6 +28,9 @@ fn configure() -> ApplicationBuilder {
             routing.web(|route| {
                 route.get("/contact", async || "form");
                 route.post("/contact", store);
+                route.get("/for-a-german-reader", async || {
+                    in_locale_of(&Recipient(Some("de")), async { locale().tag() }).await
+                });
             });
         })
 }
@@ -148,4 +151,36 @@ async fn a_translated_form_goes_back_as_the_frameworks_own_does(app: Application
             .assert_session_has_input("email", "ada@example.com")
             .assert_session_has_input("_form", "contact");
     }
+}
+
+struct Recipient(Option<&'static str>);
+
+impl PrefersLocale for Recipient {
+    fn preferred_locale(&self) -> Option<Locale> {
+        self.0?.parse().ok()
+    }
+}
+
+#[laravel::test(app = create)]
+async fn work_on_someones_behalf_runs_in_their_language(app: Application) {
+    let language_of =
+        |recipient: Recipient| app.scope(async move || in_locale_of(&recipient, async { locale().tag() }).await);
+
+    assert_eq!(language_of(Recipient(Some("de"))).await, "de");
+    assert_eq!(
+        language_of(Recipient(Some("de-AT"))).await,
+        "de",
+        "matched like Accept-Language"
+    );
+    assert_eq!(
+        language_of(Recipient(Some("fr"))).await,
+        "en",
+        "not offered: the default"
+    );
+    assert_eq!(language_of(Recipient(None)).await, "en");
+
+    app.get("/for-a-german-reader")
+        .header("accept-language", "en")
+        .await
+        .assert_see("de");
 }

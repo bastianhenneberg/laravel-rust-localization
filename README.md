@@ -74,6 +74,22 @@ let chosen = Scope::new(scope.translator().clone(), user_locale).with_supported(
 Ok(chosen.run(next.run(request)).await)
 ```
 
+An email to someone else should be in their language, not in the language of whoever's request sent it. Implement `PrefersLocale` for your user and send with `in_locale_of`, which works in a request, a job and a console command alike:
+
+```rust,ignore
+use laravel_rust_localization::{Locale, PrefersLocale, in_locale_of};
+
+impl PrefersLocale for User {
+    fn preferred_locale(&self) -> Option<Locale> {
+        self.locale.as_deref()?.parse().ok()
+    }
+}
+
+in_locale_of(&user, mail::to(&user.email).send(ResetPassword { url })).await?;
+```
+
+A preference is matched against the locales you offer as `Accept-Language` is, so `de-AT` finds `de`; without one, or with one you don't offer, the default locale is used.
+
 ## 5. What only your application knows
 
 Your translation files under `lang/`, and the English messages of your own validation rules (see [Your own rules](#your-own-rules)).
