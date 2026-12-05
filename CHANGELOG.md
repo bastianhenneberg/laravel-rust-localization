@@ -14,6 +14,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- A test that makes the framework write every validation message it can and checks that each is recognised, so
+  a framework release that rewords one fails here instead of leaving it untranslated in an application.
 - `ValidationTranslator::summary`, the `message` of a JSON response in a locale.
 
 ## 0.1.0 – 2026-12-04

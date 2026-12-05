@@ -345,7 +345,7 @@ Translating never fails: a missing key returns the key. Errors come from the edg
 
 - **No plural messages and no number, date or currency formatting.** Write a sentence per case in your translations.
 - **No translated routes.** The locale comes from the query, a cookie or the browser, never from the URL path.
-- **Validation translation depends on the framework's wording.** It recognises the English messages of `laravel-rust` 0.2. A newer framework that rewords a message needs a matching update here.
+- **Validation translation depends on the framework's wording.** It recognises the English messages of `laravel-rust` 0.2. A newer framework that rewords a message needs a matching update here. The package's tests make the framework write every message it can and fail when one isn't recognised, so a rewording shows up before a release, not in your application. Only the rules that need a database, a signed-in user or an uploaded file (`unique`, `current_password`, `file`, `image`, `mimes`, `extensions`, `min_kilobytes`, `max_kilobytes`) are compared with their wording alone.
 
 ## Developing
 
