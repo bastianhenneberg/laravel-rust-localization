@@ -15,9 +15,8 @@ include = ["/src/**", "/Cargo.toml", "/README.md", "/LICENSE"]
 proc-macro = true
 
 [dependencies]
-# The usual three for a procedural macro (MIT/Apache-2.0, maintained by David Tolnay): reading the macro's
+# The usual pair for a procedural macro (MIT/Apache-2.0, maintained by David Tolnay): reading the macro's
 # arguments and writing its output. The framework's own macros use them too.
-proc-macro2 = "1"
 quote = "1"
 syn = { version = "3", default-features = false, features = ["parsing", "proc-macro", "printing"] }
 # Reads the language files, as the package does at runtime.
