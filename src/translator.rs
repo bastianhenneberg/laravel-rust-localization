@@ -1,4 +1,5 @@
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
+use std::hash::Hash;
 use std::path::Path;
 use std::sync::{Arc, Mutex, PoisonError};
 
@@ -14,31 +15,31 @@ type MissingHandler = Arc<dyn Fn(&Locale, &str) -> Option<String> + Send + Sync>
 /// The most steps a chain of custom fallbacks is followed, so a mistake such as `a -> b -> a` ends.
 const MAX_FALLBACK_STEPS: usize = 8;
 
-/// The most locales each cache holds. A request can only name locales the application supports, but
+/// The most entries each cache holds. A request can only name locales the application supports, but
 /// a caller of [`Translator`] can pass any, and a cache must not grow without bound. When it is
 /// full it is emptied, which only costs rebuilding what is used next.
-const MAX_CACHED_LOCALES: usize = 256;
+const MAX_CACHED_ENTRIES: usize = 256;
 
-/// A small cache of one value per locale.
-struct Cache<V>(Mutex<HashMap<Locale, V>>);
+/// A small cache, for what is built from the catalog on first use and never changes after.
+struct Cache<K, V>(Mutex<HashMap<K, V>>);
 
-impl<V: Clone> Cache<V> {
+impl<K: Eq + Hash, V: Clone> Cache<K, V> {
     fn new() -> Self {
         Self(Mutex::new(HashMap::new()))
     }
 
-    /// The value for a locale, building and keeping it when it isn't there.
-    fn get_or_insert_with(&self, locale: &Locale, build: impl FnOnce() -> V) -> V {
+    /// The value for a key, building and keeping it when it isn't there.
+    fn get_or_insert_with(&self, key: K, build: impl FnOnce() -> V) -> V {
         let mut cache = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        if let Some(value) = cache.get(locale) {
+        if let Some(value) = cache.get(&key) {
             return value.clone();
         }
 
         let value = build();
-        if cache.len() >= MAX_CACHED_LOCALES {
+        if cache.len() >= MAX_CACHED_ENTRIES {
             cache.clear();
         }
-        cache.insert(locale.clone(), value.clone());
+        cache.insert(key, value.clone());
 
         value
     }
@@ -82,7 +83,12 @@ struct Inner {
     fallback_locale: Locale,
     fallbacks: HashMap<Locale, Locale>,
     on_missing: Option<MissingHandler>,
-    chains: Cache<Arc<Vec<Locale>>>,
+    /// The chains of the locales with translations, worked out when the translator is built.
+    chains: HashMap<Locale, Arc<[Locale]>>,
+    /// The chains of any other locale a caller asks for.
+    other_chains: Cache<Locale, Arc<[Locale]>>,
+    /// What [`Translator::export`] built, by locale and groups: every Inertia page asks for the same.
+    exports: Cache<(Locale, Vec<String>), Arc<Value>>,
 }
 
 impl Translator {
@@ -122,44 +128,17 @@ impl Translator {
     /// ```
     #[must_use]
     pub fn chain(&self, locale: &Locale) -> Vec<Locale> {
-        self.chain_of(locale).as_ref().clone()
+        self.chain_of(locale).to_vec()
     }
 
-    fn chain_of(&self, locale: &Locale) -> Arc<Vec<Locale>> {
-        self.0
-            .chains
-            .get_or_insert_with(locale, || Arc::new(self.build_chain(locale)))
-    }
-
-    fn build_chain(&self, locale: &Locale) -> Vec<Locale> {
-        let mut chain: Vec<Locale> = Vec::new();
-        let mut push_all = |locales: Vec<Locale>| {
-            for locale in locales {
-                if !chain.contains(&locale) {
-                    chain.push(locale);
-                }
-            }
-        };
-
-        push_all(locale.chain());
-
-        // Custom fallbacks, from the requested locale or any of its parents.
-        let mut current = locale
-            .chain()
-            .into_iter()
-            .find_map(|each| self.0.fallbacks.get(&each).cloned());
-        for _ in 0..MAX_FALLBACK_STEPS {
-            let Some(next) = current else { break };
-            push_all(next.chain());
-            current = next
-                .chain()
-                .into_iter()
-                .find_map(|each| self.0.fallbacks.get(&each).cloned());
+    fn chain_of(&self, locale: &Locale) -> Arc<[Locale]> {
+        if let Some(chain) = self.0.chains.get(locale) {
+            return Arc::clone(chain);
         }
 
-        push_all(self.0.fallback_locale.chain());
-
-        chain
+        self.0.other_chains.get_or_insert_with(locale.clone(), || {
+            build_chain(locale, &self.0.fallbacks, &self.0.fallback_locale).into()
+        })
     }
 
     /// Whether the key has a translation in the locale or anywhere in its fallback chain.
@@ -223,30 +202,79 @@ impl Translator {
     /// ```
     #[must_use]
     pub fn export(&self, locale: &Locale, groups: &[&str]) -> Value {
-        // Least specific first, so a more specific locale overwrites it.
-        let mut flat: HashMap<String, Value> = HashMap::new();
-        for each in self.chain(locale).into_iter().rev() {
-            for (key, text) in self.0.catalog.entries(&each) {
-                if groups.is_empty()
-                    || groups
-                        .iter()
-                        .any(|group| key == *group || key.starts_with(&format!("{group}.")))
-                {
-                    flat.insert(key.to_owned(), Value::String(text.to_owned()));
-                }
-            }
+        self.exported(locale, groups).as_ref().clone()
+    }
+
+    /// [`export`](Self::export), built once for each locale and set of groups.
+    pub(crate) fn exported(&self, locale: &Locale, groups: &[&str]) -> Arc<Value> {
+        let key = (locale.clone(), groups.iter().map(|group| (*group).to_owned()).collect());
+
+        self.0
+            .exports
+            .get_or_insert_with(key, || Arc::new(self.build_export(locale, groups)))
+    }
+
+    fn build_export(&self, locale: &Locale, groups: &[&str]) -> Value {
+        let in_groups = |key: &str| {
+            groups.is_empty()
+                || groups.iter().any(|group| {
+                    key.strip_prefix(group)
+                        .is_some_and(|rest| rest.is_empty() || rest.starts_with('.'))
+                })
+        };
+
+        // Least specific first, so a more specific locale overwrites it; in key order, so the same
+        // files always give the same result.
+        let mut texts: BTreeMap<&str, &str> = BTreeMap::new();
+        for each in self.chain_of(locale).iter().rev() {
+            texts.extend(
+                self.0
+                    .catalog
+                    .entries(each)
+                    .into_iter()
+                    .filter(|(key, _)| in_groups(key)),
+            );
         }
 
-        let mut keys: Vec<_> = flat.keys().cloned().collect();
-        keys.sort();
-
         let mut root = Map::new();
-        for key in keys {
-            insert_nested(&mut root, &key, flat[&key].clone());
+        for (key, text) in texts {
+            insert_nested(&mut root, key, Value::String(text.to_owned()));
         }
 
         Value::Object(root)
     }
+}
+
+/// The locales a key is looked up in for `locale`: the locale and its parents, then its custom
+/// fallbacks and theirs, then the fallback locale and its parents, without repeats.
+fn build_chain(locale: &Locale, fallbacks: &HashMap<Locale, Locale>, fallback_locale: &Locale) -> Vec<Locale> {
+    let mut chain: Vec<Locale> = Vec::new();
+    let mut push_all = |locales: Vec<Locale>| {
+        for locale in locales {
+            if !chain.contains(&locale) {
+                chain.push(locale);
+            }
+        }
+    };
+    let fallback_of = |locale: &Locale| {
+        locale
+            .chain()
+            .into_iter()
+            .find_map(|each| fallbacks.get(&each).cloned())
+    };
+
+    push_all(locale.chain());
+
+    let mut current = fallback_of(locale);
+    for _ in 0..MAX_FALLBACK_STEPS {
+        let Some(next) = current else { break };
+        push_all(next.chain());
+        current = fallback_of(&next);
+    }
+
+    push_all(fallback_locale.chain());
+
+    chain
 }
 
 /// Puts `value` at a dotted path of nested objects. A path that runs into a message is skipped.
@@ -367,13 +395,26 @@ impl TranslatorBuilder {
         let default_locale = self.default_locale.unwrap_or_else(Locale::english);
         let fallback_locale = self.fallback_locale.unwrap_or_else(Locale::english);
 
+        let chains = self
+            .catalog
+            .locales()
+            .into_iter()
+            .chain([default_locale.clone(), fallback_locale.clone()])
+            .map(|locale| {
+                let chain = build_chain(&locale, &self.fallbacks, &fallback_locale).into();
+                (locale, chain)
+            })
+            .collect();
+
         Translator(Arc::new(Inner {
             catalog: self.catalog,
             default_locale,
             fallback_locale,
             fallbacks: self.fallbacks,
             on_missing: self.on_missing,
-            chains: Cache::new(),
+            chains,
+            other_chains: Cache::new(),
+            exports: Cache::new(),
         }))
     }
 }
@@ -393,11 +434,41 @@ mod tests {
     }
 
     #[test]
+    fn an_export_is_built_once_for_each_locale_and_set_of_groups() {
+        let mut catalog = Catalog::new();
+        catalog
+            .add_json(&Locale::english(), Some("messages"), r#"{"hi": "Hello"}"#)
+            .unwrap();
+        let translator = Translator::builder().catalog(catalog).build();
+        let english = Locale::english();
+
+        let first = translator.exported(&english, &["messages"]);
+        assert!(Arc::ptr_eq(&first, &translator.exported(&english, &["messages"])));
+        assert!(!Arc::ptr_eq(&first, &translator.exported(&english, &[])));
+        assert_eq!(*first, translator.export(&english, &["messages"]));
+    }
+
+    #[test]
+    fn the_chains_of_translated_locales_are_ready_without_the_cache() {
+        let mut catalog = Catalog::new();
+        catalog
+            .add_json(&Locale::parse("de").unwrap(), None, r#"{"hi": "Hallo"}"#)
+            .unwrap();
+        let translator = Translator::builder().catalog(catalog).build();
+
+        assert_eq!(translator.translate(&Locale::parse("de").unwrap(), "hi", ()), "Hallo");
+        assert!(translator.0.other_chains.0.lock().unwrap().is_empty());
+
+        let _ = translator.chain(&Locale::parse("fr").unwrap());
+        assert_eq!(translator.0.other_chains.0.lock().unwrap().len(), 1);
+    }
+
+    #[test]
     fn the_cache_stays_bounded() {
         let translator = Translator::builder().build();
 
         // More locales than the cache holds, each used once, then the first again.
-        let languages: Vec<Locale> = (0..MAX_CACHED_LOCALES + 40)
+        let languages: Vec<Locale> = (0..MAX_CACHED_ENTRIES + 40)
             .map(|index| {
                 let first = char::from(b'a' + u8::try_from(index / 26 % 26).unwrap());
                 let second = char::from(b'a' + u8::try_from(index % 26).unwrap());
@@ -408,7 +479,7 @@ mod tests {
             let _ = translator.chain(locale);
         }
 
-        assert!(translator.0.chains.0.lock().unwrap().len() <= MAX_CACHED_LOCALES);
+        assert!(translator.0.other_chains.0.lock().unwrap().len() <= MAX_CACHED_ENTRIES);
         // And it still answers correctly after being emptied.
         assert_eq!(
             translator.chain(&languages[0]),

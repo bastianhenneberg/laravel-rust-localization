@@ -7,7 +7,8 @@
 //!
 //! A message that doesn't match a known template, such as one your application wrote, is left alone.
 
-use std::sync::Arc;
+use std::cmp::Reverse;
+use std::sync::{Arc, LazyLock};
 
 use laravel::validation::InvalidInput;
 
@@ -17,6 +18,19 @@ use crate::translator::Translator;
 
 /// The English templates of the framework's rules.
 const ENGLISH: &str = include_str!("../resources/lang/en/validation.json");
+
+/// The matchers of the bundled templates, in the order of their rule names, so the first of two that
+/// fit a message equally well is always the same one. The file is compiled in, and
+/// `every_english_template_is_recognised_as_itself` reads it, so it can't fail to parse.
+static BUNDLED: LazyLock<Vec<Matcher>> = LazyLock::new(|| {
+    let templates: std::collections::BTreeMap<String, serde_json::Value> =
+        serde_json::from_str(ENGLISH).unwrap_or_default();
+
+    templates
+        .iter()
+        .filter_map(|(key, template)| Some(Matcher::new(key, template.as_str()?)))
+        .collect()
+});
 
 /// Rules that have exactly the same English text as another. Their translations are shared, but a
 /// translation file can use any of the names.
@@ -235,12 +249,7 @@ impl ValidationTranslator {
         translator: Translator,
         extra: impl IntoIterator<Item = (K, V)>,
     ) -> Self {
-        // The file is compiled in, and `every_english_template_is_recognised_as_itself` loads it.
-        let bundled: serde_json::Map<String, serde_json::Value> = serde_json::from_str(ENGLISH).unwrap_or_default();
-        let mut matchers: Vec<Matcher> = bundled
-            .iter()
-            .filter_map(|(key, template)| Some(Matcher::new(key, template.as_str()?)))
-            .collect();
+        let mut matchers = BUNDLED.clone();
         matchers.extend(
             extra
                 .into_iter()
@@ -263,10 +272,11 @@ impl ValidationTranslator {
             return None;
         }
 
+        // The first of the matchers with the most fixed text.
         let most_specific = |found: Vec<(&'a Matcher, Vec<(String, String)>)>| {
             found
                 .into_iter()
-                .max_by(|(a, _), (b, _)| a.specificity.cmp(&b.specificity).then(std::cmp::Ordering::Greater))
+                .min_by_key(|(matcher, _)| Reverse(matcher.specificity))
         };
 
         let names = [field.to_owned(), field.replace('_', " ")];

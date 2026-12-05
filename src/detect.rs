@@ -31,7 +31,7 @@ pub struct Detected {
 /// When none match, the default locale is used.
 #[derive(Clone, Debug)]
 pub struct Detector {
-    supported: Vec<Locale>,
+    supported: Arc<[Locale]>,
     default: Locale,
     sources: Vec<Source>,
     query_parameter: String,
@@ -48,7 +48,7 @@ impl Detector {
         }
 
         Self {
-            supported,
+            supported: supported.into(),
             default: config.default_locale.clone(),
             sources: config.sources.clone(),
             query_parameter: config.query_parameter.clone(),
@@ -169,7 +169,7 @@ impl Middleware for DetectLocale {
         let tag = detected.locale.tag();
 
         let scope = Scope::new(self.translator.clone(), detected.locale.clone())
-            .with_supported(self.detector.supported().to_vec());
+            .with_supported(Arc::clone(&self.detector.supported));
         let mut response = scope.run(next.run(request)).await;
 
         // A handler that set its own `Content-Language` knows better.

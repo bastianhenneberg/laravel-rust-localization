@@ -6,6 +6,17 @@ All notable changes to this project are documented here. The format follows
 
 ## Unreleased
 
+### Changed
+
+- Faster: the translations an Inertia page gets are built once for each locale and set of groups, not on every
+  request (about 520 µs down to 40 µs for 20 KB of translations). The fallback chains of the locales with
+  translations are worked out when the translator is built, so translating takes no lock. The bundled
+  validation templates are read once.
+- `Scope::with_supported` takes anything that becomes an `Arc<[Locale]>`, such as the `Vec<Locale>` it took
+  before, so the middleware no longer copies the list for every request.
+- Of two validation templates that fit a message equally well, the first by rule name wins, whatever order
+  the JSON parser keeps.
+
 ### Fixed
 
 - The `message` of a JSON validation response is in the visitor's language as a whole. It ended in the

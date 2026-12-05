@@ -30,7 +30,7 @@ use crate::translator::Translator;
 pub struct Scope {
     translator: Translator,
     locale: Locale,
-    supported: Option<Arc<Vec<Locale>>>,
+    supported: Option<Arc<[Locale]>>,
 }
 
 tokio::task_local! {
@@ -51,15 +51,15 @@ impl Scope {
     /// The same scope, knowing which locales the application offers. The middleware sets this, so
     /// [`inertia::shared`](crate::inertia::shared) can list them.
     #[must_use]
-    pub fn with_supported(mut self, supported: Vec<Locale>) -> Self {
-        self.supported = Some(Arc::new(supported));
+    pub fn with_supported(mut self, supported: impl Into<Arc<[Locale]>>) -> Self {
+        self.supported = Some(supported.into());
         self
     }
 
     /// The locales the application offers, when the scope knows them.
     #[must_use]
     pub fn supported(&self) -> Option<&[Locale]> {
-        self.supported.as_deref().map(Vec::as_slice)
+        self.supported.as_deref()
     }
 
     /// The scope of the current task, if it is inside one.

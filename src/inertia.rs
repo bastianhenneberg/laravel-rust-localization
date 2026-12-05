@@ -44,7 +44,7 @@ pub fn shared(groups: &[&str]) -> Props {
         dir => if scope.locale().is_rtl() { "rtl" } else { "ltr" },
         localeSwitcher => locales.len() > 1,
         locales => locales,
-        translations => translator.export(scope.locale(), groups),
+        translations => translator.exported(scope.locale(), groups).as_ref(),
     }
 }
 
