@@ -4,6 +4,20 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
 [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+Breaking: see [UPGRADE.md](UPGRADE.md) for what an application changes.
+
+### Changed
+
+- `LocalizationConfig` is a configuration section of the framework (`#[derive(Section)]`), read by the
+  provider with `config.discover`. Its defaults and `from_env` come from the derive, and its fields say which
+  variable they read.
+
+### Removed
+
+- `LocalizationConfig::problems`, deprecated in 0.1.1: the framework reports a variable that isn't a locale.
+
 ## 0.1.1 – 2026-12-05
 
 ### Added

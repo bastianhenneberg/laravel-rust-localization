@@ -111,7 +111,7 @@ pub struct LocalizationServiceProvider;
 
 impl ServiceProvider for LocalizationServiceProvider {
     fn config(&self, config: &mut Config, env: &Env) {
-        config.set(LocalizationConfig::from_env(env));
+        config.discover(env!("CARGO_CRATE_NAME"), env);
     }
 
     fn register(&self, app: &mut Registrar) {

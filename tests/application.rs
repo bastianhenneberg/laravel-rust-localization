@@ -184,3 +184,19 @@ async fn work_on_someones_behalf_runs_in_their_language(app: Application) {
         .await
         .assert_see("de");
 }
+
+#[laravel::test]
+async fn settings_in_code_change_what_the_environment_set() {
+    let app = Application::configure()
+        .for_testing(env!("CARGO_MANIFEST_DIR"))
+        .with_envs([("APP_LOCALES", "en,de"), ("LANG_PATH", "tests/fixtures/app-lang")])
+        .with_localization_config(|localization| localization.sources = Vec::new())
+        .with_routing(|routing, _| {
+            routing.web(|route| {
+                route.get("/", async || locale().tag());
+            });
+        })
+        .create();
+
+    app.get("/").header("accept-language", "de").await.assert_see("en");
+}

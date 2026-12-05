@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 use std::str::FromStr;
 
-use laravel::config::Env;
+use laravel::config::{Env, Section};
 
 use crate::error::LocalizationError;
 use crate::locale::Locale;
@@ -26,81 +26,52 @@ pub enum Source {
 /// | `supported` | `APP_LOCALES`, such as `en,fr,pt-BR` | every locale in the translation directory |
 /// | `lang_path` | `LANG_PATH` | `lang` |
 ///
-/// Set the rest in code with [`LocalizationExt::with_localization_config`](crate::LocalizationExt::with_localization_config).
-#[derive(Clone, Debug)]
+/// A variable that isn't a locale stops the application at startup, named among the framework's own
+/// problems. Set the rest in code with
+/// [`LocalizationExt::with_localization_config`](crate::LocalizationExt::with_localization_config).
+#[derive(Clone, Debug, Section)]
 pub struct LocalizationConfig {
     /// The locale used when a request doesn't name a supported one.
+    #[env("APP_LOCALE", default = Locale::english())]
     pub default_locale: Locale,
     /// The locale tried last when a key is missing.
+    #[env("APP_FALLBACK_LOCALE", default = Locale::english())]
     pub fallback_locale: Locale,
     /// The locales the application offers, most preferred first. Empty means every locale in the
     /// translation directory, such as `lang/de/`, plus the default. A list narrows them down: each
     /// locale in it needs translations, and it has to include the default, or the application
     /// refuses to start. With only one locale there is nothing to detect.
+    #[env(with = supported_locales)]
     pub supported: Vec<Locale>,
     /// The translation directory. A relative path is resolved against the application's base path.
+    #[env("LANG_PATH", default = "lang")]
     pub lang_path: PathBuf,
     /// Where to look for a request's locale, in order. The default is the query parameter, the
     /// cookie, and the `Accept-Language` header.
+    #[section(default = vec![Source::Query, Source::Cookie, Source::AcceptLanguage])]
     pub sources: Vec<Source>,
     /// The query parameter that names a locale. Defaults to `lang`.
+    #[section(default = "lang")]
     pub query_parameter: String,
     /// The cookie that remembers a locale. Defaults to `locale`.
+    #[section(default = "locale")]
     pub cookie: String,
     /// Whether to set the cookie when a request chose its locale with the query parameter, so the
     /// next visit remembers it. Defaults to `true`.
+    #[section(default = true)]
     pub remember: bool,
     /// Whether to load the validation messages that ship with this package. Defaults to `true`.
+    #[section(default = true)]
     pub bundled_validation: bool,
     /// Whether to translate the framework's validation messages. Defaults to `true`.
+    #[section(default = true)]
     pub translate_validation: bool,
     /// English messages from your own validation rules, as `(rule name, template)`, so they can be
     /// translated too. See [`add_validation_template`](Self::add_validation_template).
     pub validation_templates: Vec<(String, String)>,
 }
 
-impl Default for LocalizationConfig {
-    fn default() -> Self {
-        Self {
-            default_locale: Locale::english(),
-            fallback_locale: Locale::english(),
-            supported: Vec::new(),
-            lang_path: PathBuf::from("lang"),
-            sources: vec![Source::Query, Source::Cookie, Source::AcceptLanguage],
-            query_parameter: "lang".to_owned(),
-            cookie: "locale".to_owned(),
-            remember: true,
-            bundled_validation: true,
-            translate_validation: true,
-            validation_templates: Vec::new(),
-        }
-    }
-}
-
 impl LocalizationConfig {
-    /// The defaults, with the `APP_LOCALE`, `APP_FALLBACK_LOCALE`, `APP_LOCALES`, and `LANG_PATH`
-    /// variables applied. A variable that isn't a locale, or a list with one, is left out, and the
-    /// framework refuses to start with the variable named.
-    #[must_use]
-    pub fn from_env(env: &Env) -> Self {
-        let mut config = Self::default();
-
-        if let Some(locale) = env.get::<Locale>("APP_LOCALE") {
-            config.default_locale = locale;
-        }
-        if let Some(locale) = env.get::<Locale>("APP_FALLBACK_LOCALE") {
-            config.fallback_locale = locale;
-        }
-        if let Some(Locales(locales)) = env.get::<Locales>("APP_LOCALES") {
-            config.supported = locales;
-        }
-        if let Some(path) = env.get::<PathBuf>("LANG_PATH") {
-            config.lang_path = path;
-        }
-
-        config
-    }
-
     /// Teaches the validation translator the English message of one of your own rules, such as
     /// `"The :attribute field must not contain spaces."`. Put its translations under
     /// `validation.<name>` in your language files.
@@ -108,19 +79,14 @@ impl LocalizationConfig {
         self.validation_templates.push((name.into(), english.into()));
         self
     }
-
-    /// The problems found in the environment: always empty now.
-    #[deprecated(
-        since = "0.1.1",
-        note = "the framework reports a variable that isn't a locale itself, and stops the application"
-    )]
-    #[must_use]
-    pub fn problems(&self) -> &[String] {
-        &[]
-    }
 }
 
-/// A comma-separated list of locales, such as `APP_LOCALES=en,de,pt-BR`.
+/// `APP_LOCALES`, a comma-separated list such as `en,de,pt-BR`.
+fn supported_locales(env: &Env) -> Option<Vec<Locale>> {
+    env.get::<Locales>("APP_LOCALES").map(|Locales(locales)| locales)
+}
+
+/// A comma-separated list of locales.
 struct Locales(Vec<Locale>);
 
 impl FromStr for Locales {
