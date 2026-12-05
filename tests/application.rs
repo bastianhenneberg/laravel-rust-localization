@@ -121,3 +121,31 @@ fn a_variable_that_is_not_a_locale_stops_the_application() {
         assert!(error.contains(&format!("`{variable}` is set to `{value}`")), "{error}");
     }
 }
+
+/// The package renders invalid input itself, to translate it; it must go back as the framework does.
+#[laravel::test(app = create)]
+async fn a_translated_form_goes_back_as_the_frameworks_own_does(app: Application) {
+    let framework = without_localization();
+    let input = [("_form", "contact"), ("name", ""), ("email", "ada@example.com")];
+
+    let translated = app
+        .post("/contact")
+        .header("accept-language", "de")
+        .header("referer", "/contact")
+        .form(input)
+        .await;
+    let untouched = framework
+        .post("/contact")
+        .header("referer", "/contact")
+        .form(input)
+        .await;
+
+    for response in [translated, untouched] {
+        response
+            .assert_status(302)
+            .assert_redirect_to("/contact")
+            .assert_invalid_in("contact", &["name"])
+            .assert_session_has_input("email", "ada@example.com")
+            .assert_session_has_input("_form", "contact");
+    }
+}
