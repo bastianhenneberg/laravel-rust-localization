@@ -22,8 +22,9 @@ export function choose(message: Message, count: number, locale: string): string 
         return exact;
     }
 
-    // Intl rounds to three decimals by default; the server reads every digit Rust writes.
-    const rules = new Intl.PluralRules(message['@locale'] ?? locale, { maximumFractionDigits: 100 });
+    // Intl rounds to three decimals by default; the server reads every digit Rust writes. 20 is the most
+    // browsers before Intl.NumberFormat v3 (Firefox 114, in Vite's default target) accept; more throws.
+    const rules = new Intl.PluralRules(message['@locale'] ?? locale, { maximumFractionDigits: 20 });
     const form = rules.select(count);
 
     return message[form] ?? message.other ?? '';
