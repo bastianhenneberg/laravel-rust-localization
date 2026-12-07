@@ -6,6 +6,8 @@ Jeder Ordner unter `lang/` mit Übersetzungsdateien ist eine Sprache, die deine 
 
 Dies ist ein Community-Paket. Es wird nicht von Laravel gemacht, gepflegt oder empfohlen. English: [README.md](README.md).
 
+**Frühe Version.** Dieses Paket ist jung, seine API kann sich bis 1.0 noch ändern. Die Versionen folgen semver: Eine Änderung, die bestehenden Code bricht, kommt mit einer neuen Minor-Version (0.x) und einem Eintrag in CHANGELOG.md.
+
 ```rust
 use laravel_rust_localization::{Catalog, Locale, Translator};
 
