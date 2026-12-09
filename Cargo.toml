@@ -1,6 +1,6 @@
 [package]
 name = "laravel-rust-localization"
-version = "0.2.0"
+version = "0.3.0"
 edition = "2024"
 rust-version = "1.99"
 description = "Translations, locale detection and translated validation messages for Laravel for Rust applications."
@@ -37,7 +37,7 @@ fixed_decimal = "0.7"
 # Already a dependency of the two above. Its `sync` feature makes their data shareable between threads, so the
 # translator, which every request shares, can keep the plural rules it built.
 icu_provider = { version = "2", default-features = false, features = ["sync"] }
-laravel-rust = { version = "0.2.0", default-features = false }
+laravel-rust = { version = "0.3.0", default-features = false }
 # Our own procedural macro, in this repository's `macros/`: a procedural macro has to be a crate of its own.
 laravel-rust-localization-macros = { version = "=0.2.0", path = "macros", optional = true }
 # These three come with the framework already: serde to read and write a locale, serde_json to read the `lang/*.json`
@@ -113,7 +113,8 @@ dbg_macro = "deny"
 print_stdout = "warn"
 print_stderr = "warn"
 
-# Laravel for Rust pulls several versions of some crates (e.g. through sqlx and axum); we can't unify them.
+# Laravel for Rust pulls several versions of some crates (e.g. through its database drivers and axum); we can't
+# unify them.
 multiple_crate_versions = "allow"
 # The guidelines allow it because structured `tracing` fields look like format arguments.
 literal_string_with_formatting_args = "allow"

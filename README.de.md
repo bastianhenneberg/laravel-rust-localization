@@ -33,7 +33,7 @@ Dieses Paket begann als Kopie von [`laravel-localization`](https://github.com/Ra
 ## Voraussetzungen
 
 - Rust 1.99 oder neuer
-- `laravel-rust` 0.2
+- `laravel-rust` 0.3
 - Keine Datenbank: Übersetzungen liegen in Dateien.
 
 | Feature | Standard | Was es tut |
@@ -436,7 +436,7 @@ Ein Wert in der Umgebung, der keine Sprache ist, etwa `APP_LOCALE=nope!`, oder e
 
 - **Keine Zahlen-, Datums- oder Währungsformate.** `:count` ist die Zahl, wie Rust sie schreibt, etwa `1000` oder `2.5`, nicht `1.000` oder `2,5`. Pluralnachrichten sind Grundzahlen („3 Rollen“); Ordnungszahlen („3.“) und Bereiche („1–3 Rollen“) werden nicht unterstützt.
 - **Keine übersetzten Routen.** Die Sprache kommt aus Query, Cookie oder Browser, nie aus dem URL-Pfad.
-- **Die Übersetzung der Validierung hängt am Wortlaut des Frameworks.** Sie erkennt die englischen Meldungen von `laravel-rust` 0.2. Ein neueres Framework, das eine Meldung umformuliert, braucht hier ein passendes Update. Die Tests des Pakets lassen das Framework jede Meldung schreiben, die es kann, und schlagen fehl, wenn eine nicht erkannt wird; eine Umformulierung fällt also vor einem Release auf, nicht in deiner Anwendung. Nur die Regeln, die eine Datenbank, einen angemeldeten Benutzer oder eine hochgeladene Datei brauchen (`unique`, `current_password`, `file`, `image`, `mimes`, `extensions`, `min_kilobytes`, `max_kilobytes`), werden allein über ihren Wortlaut verglichen.
+- **Die Übersetzung der Validierung hängt am Wortlaut des Frameworks.** Sie erkennt die englischen Meldungen von `laravel-rust` 0.3. Ein neueres Framework, das eine Meldung umformuliert, braucht hier ein passendes Update. Die Tests des Pakets lassen das Framework jede Meldung schreiben, die es kann, und schlagen fehl, wenn eine nicht erkannt wird; eine Umformulierung fällt also vor einem Release auf, nicht in deiner Anwendung. Nur die Regeln, die eine Datenbank, einen angemeldeten Benutzer oder eine hochgeladene Datei brauchen (`unique`, `current_password`, `file`, `image`, `mimes`, `extensions`, `min_kilobytes`, `max_kilobytes`), werden allein über ihren Wortlaut verglichen.
 
 ## Entwickeln
 

@@ -2,6 +2,10 @@
 
 English: [UPGRADE.md](UPGRADE.md).
 
+## Von 0.2 auf 0.3
+
+Hebe die Anwendung zuerst auf laravel-rust 0.3, wie dessen `docs/upgrade.md` es beschreibt, und diese Abhängigkeit im selben Schritt auf `0.3`: Eine Anwendung auf laravel-rust 0.3 kann kein Paket für 0.2 nutzen. Sonst ändert sich nichts: Die Übersetzungsdateien, die Funktionen und die Validierungsmeldungen des Frameworks, die das Paket übersetzt, bleiben gleich.
+
 ## Von 0.1 auf 0.2
 
 ### Übersetzungsdateien: Objekte aus Pluralformen sind jetzt Pluralnachrichten

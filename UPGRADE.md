@@ -2,6 +2,10 @@
 
 Deutsch: [UPGRADE.de.md](UPGRADE.de.md).
 
+## From 0.2 to 0.3
+
+Upgrade the application to laravel-rust 0.3 first, as its `docs/upgrade.md` describes, and raise this dependency to `0.3` in the same step: an application on laravel-rust 0.3 can't use a package built for 0.2. Nothing else changes: the translation files, the functions and the framework's validation messages, which the package translates, are the same.
+
 ## From 0.1 to 0.2
 
 ### Translation files: objects of plural forms are plural messages now
