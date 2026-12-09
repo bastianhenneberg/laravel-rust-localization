@@ -40,7 +40,6 @@ This package started as a copy of [`laravel-localization`](https://github.com/Ra
 | --- | --- | --- |
 | `inertia` | yes | Adds `inertia::shared`. |
 | `minijinja` | yes | Adds `t`, `t_choice`, `locale` and `dir` to `MiniJinja` views. |
-| `macros` | no | Adds `key!`, keys checked against your language files at build time. |
 
 ## 1. Install
 
@@ -224,18 +223,6 @@ assert_eq!(translator.choice(&de, "roles", 2.5, ()), "2,5 Rollen");
 ```
 
 The number may be any integer or floating-point number, or one written out with `Count::parse("1.0")`, which keeps the digits a float drops: in English `1.0` is "1.0 roles", `1` "1 role". `:count` is the number as the message's language writes it, from CLDR as the browser's `Intl.NumberFormat`: `1,234.5` in English, `1.234,5` in German. Give `count` among the parameters to write it yourself. An exact form such as `=0` wins over the plural forms. A message found through a fallback is chosen by the rules of the language it is written in. `trans` and `translate` give a plural message's `other` form.
-
-### Keys checked at build time
-
-With the `macros` feature, `key!` checks a key against your language files while the application compiles:
-
-```rust,ignore
-use laravel_rust_localization::{key, trans};
-
-let title = trans(key!("messages.welcome"));
-```
-
-`key!("messages.welcome")` is just the text `"messages.welcome"`, but the build stops when a language under `lang/` doesn't translate it: a misspelled key, or a text only one language has, never reaches a visitor. The message names the languages that lack it. Name another directory, relative to your crate, as `key!("messages.welcome", lang = "resources/lang")`. Changing a language file rebuilds the code that uses its keys; adding one doesn't, since Rust can't watch a directory, so build again after adding a language. A regional locale such as `de-AT` may leave out what `de` translates, as it falls back to it at runtime.
 
 ## Locale detection
 

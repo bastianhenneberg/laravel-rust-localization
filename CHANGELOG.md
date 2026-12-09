@@ -15,6 +15,10 @@ The package runs on laravel-rust 0.3.
 2. The framework's validation messages read as in 0.2, so their translations stay.
 3. `:count` is written as the message's language writes numbers: a test that expects `1000` or `2.5` in German
    expects `1.000` or `2,5` now. In the browser, copy `js/choose.ts` again and fill `:count` with `written`.
+4. The `macros` feature and `key!` are gone. Drop `"macros"` from the features of this dependency, and write each
+   `key!("messages.welcome")` as the plain `"messages.welcome"`. To keep keys checked in every language, test your
+   `lang` files instead: a test that reads each language's keys and fails on one only some languages have, and on
+   one no code uses, checks the keys of your pages too, which `key!` never saw.
 
 ### Added
 
@@ -22,6 +26,13 @@ The package runs on laravel-rust 0.3.
   read them ("1.0 roles", "1 role" in English).
 - `written(count, message, locale)` in `js/choose.ts`: the browser writes `:count` as the server does, checked against
   the same numbers in both.
+
+### Removed
+
+- `key!` and the `macros` feature, with the crate `laravel-rust-localization-macros`, which is not released again. It
+  read the language files with a parser of its own, which knew neither the validation messages the package bundles
+  nor translations a package adds: `key!("validation.required")` failed the build of a key that translates. No
+  application we know used it.
 
 ### Changed
 
@@ -32,9 +43,9 @@ The package runs on laravel-rust 0.3.
 
 ### Semver
 
-A minor release: the framework's types are part of the public API, and they are those of laravel-rust 0.3. Every
-function of the package and its signature stay; `:count` reads differently in languages that group or separate
-digits otherwise than Rust.
+A minor release: the framework's types are part of the public API, and they are those of laravel-rust 0.3. `key!` and
+the `macros` feature are removed; every other function of the package and its signature stay; `:count` reads
+differently in languages that group or separate digits otherwise than Rust.
 
 ## 0.2.0 – 2026-12-05
 

@@ -40,7 +40,6 @@ Dieses Paket begann als Kopie von [`laravel-localization`](https://github.com/Ra
 | --- | --- | --- |
 | `inertia` | ja | Fügt `inertia::shared` hinzu. |
 | `minijinja` | ja | Fügt `t`, `t_choice`, `locale` und `dir` zu `MiniJinja`-Views hinzu. |
-| `macros` | nein | Fügt `key!` hinzu: Schlüssel, die beim Bauen gegen deine Sprachdateien geprüft werden. |
 
 ## 1. Installieren
 
@@ -224,18 +223,6 @@ assert_eq!(translator.choice(&de, "roles", 2.5, ()), "2,5 Rollen");
 ```
 
 Die Zahl kann jede Ganz- oder Gleitkommazahl sein, oder eine ausgeschriebene mit `Count::parse("1.0")`, die die Stellen behält, die eine Gleitkommazahl verliert: Im Englischen ist `1.0` „1.0 roles“, `1` „1 role“. `:count` ist die Zahl, wie die Sprache der Nachricht Zahlen schreibt, aus CLDR wie `Intl.NumberFormat` im Browser: `1,234.5` im Englischen, `1.234,5` im Deutschen. Gib `count` unter den Parametern mit, um sie selbst zu schreiben. Eine genaue Form wie `=0` geht den Pluralformen vor. Eine Nachricht, die über einen Fallback gefunden wird, wird nach den Regeln der Sprache gewählt, in der sie geschrieben ist. `trans` und `translate` geben die Form `other` einer Pluralnachricht.
-
-### Beim Bauen geprüfte Schlüssel
-
-Mit dem Feature `macros` prüft `key!` einen Schlüssel gegen deine Sprachdateien, während die Anwendung kompiliert:
-
-```rust,ignore
-use laravel_rust_localization::{key, trans};
-
-let title = trans(key!("messages.welcome"));
-```
-
-`key!("messages.welcome")` ist einfach der Text `"messages.welcome"`, aber der Bau bricht ab, wenn eine Sprache unter `lang/` ihn nicht übersetzt: Ein vertippter Schlüssel oder ein Text, den nur eine Sprache hat, erreicht nie einen Besucher. Die Meldung nennt die Sprachen, denen er fehlt. Ein anderes Verzeichnis, relativ zu deinem Crate, nennst du so: `key!("messages.welcome", lang = "resources/lang")`. Ändert sich eine Sprachdatei, wird der Code neu gebaut, der ihre Schlüssel nutzt; kommt eine hinzu, nicht, denn Rust kann kein Verzeichnis beobachten, also nach dem Hinzufügen einer Sprache neu bauen. Eine regionale Sprache wie `de-AT` darf weglassen, was `de` übersetzt, da sie zur Laufzeit darauf zurückfällt.
 
 ## Spracherkennung
 

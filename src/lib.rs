@@ -30,8 +30,6 @@ pub use catalog::Catalog;
 pub use config::{LocalizationConfig, Source};
 pub use detect::{DetectLocale, Detected, Detector};
 pub use error::{LocalizationError, Result};
-#[cfg(feature = "macros")]
-pub use laravel_rust_localization_macros::key;
 pub use locale::Locale;
 pub use negotiate::negotiate;
 pub use params::Params;

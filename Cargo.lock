@@ -1893,19 +1893,9 @@ dependencies = [
  "icu_plurals",
  "icu_provider",
  "laravel-rust",
- "laravel-rust-localization-macros",
  "serde",
  "serde_json",
  "tokio",
-]
-
-[[package]]
-name = "laravel-rust-localization-macros"
-version = "0.2.0"
-dependencies = [
- "quote",
- "serde_json",
- "syn 3.0.10",
 ]
 
 [[package]]

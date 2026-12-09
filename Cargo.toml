@@ -20,8 +20,6 @@ default = ["inertia", "minijinja"]
 inertia = ["laravel-rust/inertia"]
 # Adds the `t`, `t_choice`, `locale` and `dir` functions to MiniJinja views.
 minijinja = ["laravel-rust/minijinja"]
-# Adds `key!`, translation keys checked against the language files at build time.
-macros = ["dep:laravel-rust-localization-macros"]
 
 [dependencies]
 # ICU4X's locales (Unicode-3.0), maintained by the Unicode Consortium: parses and normalises BCP 47 language tags
@@ -42,8 +40,6 @@ icu_decimal = { version = "2", features = ["alloc"] }
 # translator, which every request shares, can keep the plural rules it built.
 icu_provider = { version = "2", default-features = false, features = ["sync"] }
 laravel-rust = { version = "0.3.0", default-features = false }
-# Our own procedural macro, in this repository's `macros/`: a procedural macro has to be a crate of its own.
-laravel-rust-localization-macros = { version = "=0.2.0", path = "macros", optional = true }
 # These three come with the framework already: serde to read and write a locale, serde_json to read the `lang/*.json`
 # files, tokio's task-local value for the language of the request being served.
 serde = "1"
@@ -58,7 +54,6 @@ ignored = ["icu_provider"]
 workspace = true
 
 [workspace]
-members = ["macros"]
 
 [dev-dependencies]
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "sync", "time"] }
