@@ -49,7 +49,7 @@ fn an_exact_number_wins_and_count_can_be_set_by_hand() {
         translator.choice(&de, "app.roles", 3, [("count", "drei")]),
         "drei Rollen"
     );
-    assert_eq!(translator.choice(&de, "app.roles", 1.5, ()), "1.5 Rollen");
+    assert_eq!(translator.choice(&de, "app.roles", 1.5, ()), "1,5 Rollen");
 }
 
 #[test]
@@ -168,4 +168,42 @@ fn every_shared_case_takes_the_form_the_browser_gives_it() {
 
         assert_eq!(translator.choice(&locale(tag), "form", count, ()), expected, "{case}");
     }
+}
+
+#[test]
+fn a_count_is_written_as_the_browser_writes_it_in_the_language_of_the_message() {
+    let cases: Value =
+        serde_json::from_str(&std::fs::read_to_string(fixture("written-counts.json")).expect("the cases"))
+            .expect("JSON");
+    let languages = ["en", "de", "pl", "fr", "ja", "ar"];
+    let mut catalog = Catalog::new();
+    for language in languages {
+        catalog
+            .add_json(&locale(language), None, r#"{"n": ":count"}"#)
+            .expect("a message");
+    }
+    let translator = Translator::builder().catalog(catalog).build();
+
+    for case in cases["written"].as_array().expect("a list") {
+        let tag = case["locale"].as_str().expect("a locale");
+        let count = Count::parse(&case["count"].to_string()).expect("a number");
+        assert_eq!(
+            translator.choice(&locale(tag), "n", count, ()),
+            case["text"],
+            "{tag} {}",
+            case["count"]
+        );
+    }
+}
+
+#[test]
+fn a_count_written_out_keeps_its_digits_for_the_plural_form() {
+    let translator = translator();
+    let en = locale("en");
+
+    assert_eq!(translator.choice(&en, "app.roles", 1, ()), "1 role");
+    assert_eq!(translator.choice(&en, "app.roles", 1.0, ()), "1 role");
+    let written = Count::parse("1.0").expect("a number");
+    assert_eq!(translator.choice(&en, "app.roles", written, ()), "1.0 roles");
+    assert_eq!(Count::parse("one"), None);
 }

@@ -4,7 +4,9 @@ Deutsch: [UPGRADE.de.md](UPGRADE.de.md).
 
 ## From 0.2 to 0.3
 
-Upgrade the application to laravel-rust 0.3 first, as its `docs/upgrade.md` describes, and raise this dependency to `0.3` in the same step: an application on laravel-rust 0.3 can't use a package built for 0.2. Nothing else changes: the translation files, the functions and the framework's validation messages, which the package translates, are the same.
+Upgrade the application to laravel-rust 0.3 first, as its `docs/upgrade.md` describes, and raise this dependency to `0.3` in the same step: an application on laravel-rust 0.3 can't use a package built for 0.2. The translation files, the functions and the framework's validation messages, which the package translates, stay the same.
+
+`:count` is written as the message's language writes numbers now: `1.000` and `2,5` in German, where it was `1000` and `2.5`. A test that expects the old text changes with it. In the browser, copy [`js/choose.ts`](https://github.com/bastianhenneberg/laravel-rust-localization/blob/main/js/choose.ts) again and fill `:count` with its `written`, so the page writes it as the server does.
 
 ## From 0.1 to 0.2
 

@@ -1,0 +1,54 @@
+{
+    "written": [
+        {
+            "locale": "en",
+            "count": 1234.5,
+            "text": "1,234.5"
+        },
+        {
+            "locale": "de",
+            "count": 1234.5,
+            "text": "1.234,5"
+        },
+        {
+            "locale": "de",
+            "count": 1000000,
+            "text": "1.000.000"
+        },
+        {
+            "locale": "de",
+            "count": 2.5,
+            "text": "2,5"
+        },
+        {
+            "locale": "pl",
+            "count": 1234,
+            "text": "1234"
+        },
+        {
+            "locale": "pl",
+            "count": 12345,
+            "text": "12 345"
+        },
+        {
+            "locale": "fr",
+            "count": 1234.5,
+            "text": "1 234,5"
+        },
+        {
+            "locale": "ja",
+            "count": 1234,
+            "text": "1,234"
+        },
+        {
+            "locale": "en",
+            "count": -3,
+            "text": "-3"
+        },
+        {
+            "locale": "ar",
+            "count": 1234.5,
+            "text": "1,234.5"
+        }
+    ]
+}

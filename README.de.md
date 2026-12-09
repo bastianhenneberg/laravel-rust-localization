@@ -220,10 +220,10 @@ let de: Locale = "de".parse().unwrap();
 
 assert_eq!(translator.choice(&de, "roles", 0, ()), "Keine Rollen");
 assert_eq!(translator.choice(&de, "roles", 1, ()), "1 Rolle");
-assert_eq!(translator.choice(&de, "roles", 2.5, ()), "2.5 Rollen");
+assert_eq!(translator.choice(&de, "roles", 2.5, ()), "2,5 Rollen");
 ```
 
-Die Zahl kann jede Ganz- oder Gleitkommazahl sein. Eine genaue Form wie `=0` geht den Pluralformen vor. Eine Nachricht, die über einen Fallback gefunden wird, wird nach den Regeln der Sprache gewählt, in der sie geschrieben ist. `trans` und `translate` geben die Form `other` einer Pluralnachricht.
+Die Zahl kann jede Ganz- oder Gleitkommazahl sein, oder eine ausgeschriebene mit `Count::parse("1.0")`, die die Stellen behält, die eine Gleitkommazahl verliert: Im Englischen ist `1.0` „1.0 roles“, `1` „1 role“. `:count` ist die Zahl, wie die Sprache der Nachricht Zahlen schreibt, aus CLDR wie `Intl.NumberFormat` im Browser: `1,234.5` im Englischen, `1.234,5` im Deutschen. Gib `count` unter den Parametern mit, um sie selbst zu schreiben. Eine genaue Form wie `=0` geht den Pluralformen vor. Eine Nachricht, die über einen Fallback gefunden wird, wird nach den Regeln der Sprache gewählt, in der sie geschrieben ist. `trans` und `translate` geben die Form `other` einer Pluralnachricht.
 
 ### Beim Bauen geprüfte Schlüssel
 
@@ -382,10 +382,13 @@ Die Props sind `locale`, `fallbackLocale`, `dir`, `locales`, `localeSwitcher` (o
 Die exportierten Übersetzungen behalten eine Pluralnachricht als Ganzes, als `{"one": ":count Rolle", "other": ":count Rollen"}`. Kommt sie aus einer Fallback-Sprache, nennt sie diese unter `@locale`, damit nach deren Regeln gewählt wird. [`js/choose.ts`](https://github.com/bastianhenneberg/laravel-rust-localization/blob/main/js/choose.ts) wählt ihren Text mit `Intl.PluralRules` des Browsers, das dieselben Formen benennt; kopiere die Datei neben die Funktion, die deine Platzhalter füllt:
 
 ```ts
-import { choose, type Message } from '@/lib/choose';
+import { choose, type Message, written } from '@/lib/choose';
 
-const text = choose(translations.app.roles as Message, roles.length, locale);
+const message = translations.app.roles as Message;
+const text = choose(message, roles.length, locale).replaceAll(':count', written(roles.length, message, locale));
 ```
+
+`written` schreibt die Zahl wie der Server, in der Sprache der Nachricht; die Tests prüfen beide gegen dieselben Zahlen.
 
 Die Tests des Pakets prüfen Browser und Server gegen dieselbe Liste von Zahlen in Englisch, Deutsch, Französisch, Polnisch, Russisch, Arabisch und Japanisch. Ein Test, der die Schlüssel zweier Sprachen vergleicht, muss eine Pluralnachricht als einen Schlüssel behandeln: Deutsch und Polnisch geben verschiedene Formen derselben Nachricht an. `Locale::plural_forms` sagt, welche Formen eine Sprache braucht.
 
@@ -434,7 +437,7 @@ Ein Wert in der Umgebung, der keine Sprache ist, etwa `APP_LOCALE=nope!`, oder e
 
 ## Grenzen
 
-- **Keine Zahlen-, Datums- oder Währungsformate.** `:count` ist die Zahl, wie Rust sie schreibt, etwa `1000` oder `2.5`, nicht `1.000` oder `2,5`. Pluralnachrichten sind Grundzahlen („3 Rollen“); Ordnungszahlen („3.“) und Bereiche („1–3 Rollen“) werden nicht unterstützt.
+- **Keine Datums- oder Währungsformate.** Nur `:count` wird geschrieben, wie die Sprache Zahlen schreibt; andere Platzhalter nehmen, was sie bekommen. Pluralnachrichten sind Grundzahlen („3 Rollen“); Ordnungszahlen („3.“) und Bereiche („1–3 Rollen“) werden nicht unterstützt.
 - **Keine übersetzten Routen.** Die Sprache kommt aus Query, Cookie oder Browser, nie aus dem URL-Pfad.
 - **Die Übersetzung der Validierung hängt am Wortlaut des Frameworks.** Sie erkennt die englischen Meldungen von `laravel-rust` 0.3. Ein neueres Framework, das eine Meldung umformuliert, braucht hier ein passendes Update. Die Tests des Pakets lassen das Framework jede Meldung schreiben, die es kann, und schlagen fehl, wenn eine nicht erkannt wird; eine Umformulierung fällt also vor einem Release auf, nicht in deiner Anwendung. Nur die Regeln, die eine Datenbank, einen angemeldeten Benutzer oder eine hochgeladene Datei brauchen (`unique`, `current_password`, `file`, `image`, `mimes`, `extensions`, `min_kilobytes`, `max_kilobytes`), werden allein über ihren Wortlaut verglichen.
 

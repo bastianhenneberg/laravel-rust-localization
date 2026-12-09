@@ -1,33 +1,38 @@
 use std::fmt;
 
 use fixed_decimal::Decimal;
+use icu_decimal::DecimalFormatter;
+use icu_decimal::options::DecimalFormatterOptions;
 use icu_plurals::{PluralCategory, PluralOperands, PluralRules};
 use serde_json::{Map, Value};
 
 use crate::locale::Locale;
 
-/// The number a plural message is chosen by: any integer or floating-point number.
+/// The number a plural message is chosen by: any integer or floating-point number, or a number written out with
+/// [`parse`](Count::parse).
 ///
-/// It fills the message's `:count` placeholder as Rust writes the number, such as `3` or `1.5`.
+/// It fills the message's `:count` placeholder as the language of the message writes numbers, such as `1,234.5` in
+/// English and `1.234,5` in German. As text it is the number as Rust writes it.
 ///
 /// ```
 /// use laravel_rust_localization::Count;
 ///
 /// assert_eq!(Count::from(3_usize).to_string(), "3");
 /// assert_eq!(Count::from(1.5).to_string(), "1.5");
+/// assert_eq!(Count::parse("1.50").map(|count| count.to_string()), Some("1.50".to_owned()));
 /// ```
 #[derive(Clone, Debug, PartialEq)]
 pub struct Count {
     text: String,
-    /// What plural rules read from the number; none for one they can't, such as infinity.
-    operands: Option<PluralOperands>,
+    /// The number with the digits it shows; none for one that isn't a finite number, such as infinity.
+    decimal: Option<Decimal>,
 }
 
 macro_rules! count_from_integer {
     ($($number:ty),*) => {$(
         impl From<$number> for Count {
             fn from(number: $number) -> Self {
-                Self { text: number.to_string(), operands: Some(number.into()) }
+                Self { text: number.to_string(), decimal: Some(Decimal::from(number)) }
             }
         }
     )*};
@@ -40,8 +45,8 @@ macro_rules! count_from_float {
         impl From<$number> for Count {
             fn from(number: $number) -> Self {
                 let text = number.to_string();
-                let operands = Decimal::try_from_str(&text).ok().map(|decimal| PluralOperands::from(&decimal));
-                Self { text, operands }
+                let decimal = Decimal::try_from_str(&text).ok();
+                Self { text, decimal }
             }
         }
     )*};
@@ -50,6 +55,18 @@ macro_rules! count_from_float {
 count_from_float!(f32, f64);
 
 impl Count {
+    /// A number as written, with the digits it shows, such as `1.0` or `-2.50`. A float loses them: `1.0_f64` is
+    /// `1`, and in languages such as English `1.0` takes another plural form than `1` ("1.0 roles", "1 role").
+    /// `None` for text that isn't a decimal number.
+    #[must_use]
+    pub fn parse(text: &str) -> Option<Self> {
+        let decimal = Decimal::try_from_str(text).ok()?;
+        Some(Self {
+            text: text.to_owned(),
+            decimal: Some(decimal),
+        })
+    }
+
     /// The whole number it is, for a form such as `=0`.
     fn exact(&self) -> Option<i128> {
         self.text.parse().ok()
@@ -57,8 +74,18 @@ impl Count {
 
     /// The plural form it takes in a language. A number the rules can't read takes `other`.
     fn category(&self, rules: &PluralRules) -> PluralCategory {
-        self.operands
-            .map_or(PluralCategory::Other, |operands| rules.category_for(operands))
+        self.decimal.as_ref().map_or(PluralCategory::Other, |decimal| {
+            rules.category_for(PluralOperands::from(decimal))
+        })
+    }
+
+    /// The number as a language writes it, with `formatter`; as Rust writes it without one, or where it isn't a
+    /// finite number.
+    pub(crate) fn written(&self, formatter: Option<&DecimalFormatter>) -> String {
+        match (formatter, &self.decimal) {
+            (Some(formatter), Some(decimal)) => formatter.format(decimal).to_string(),
+            _ => self.text.clone(),
+        }
     }
 }
 
@@ -222,6 +249,12 @@ impl Plural {
 /// `other`.
 pub(crate) fn rules(locale: &Locale) -> Option<PluralRules> {
     PluralRules::try_new_cardinal(locale.as_icu().into()).ok()
+}
+
+/// How a locale writes numbers, as CLDR has it: its separators and grouping. A language CLDR doesn't know writes them
+/// as Rust does.
+pub(crate) fn formatter(locale: &Locale) -> Option<DecimalFormatter> {
+    DecimalFormatter::try_new(locale.as_icu().into(), DecimalFormatterOptions::default()).ok()
 }
 
 /// The plural forms a locale uses, in CLDR's order, `other` last.

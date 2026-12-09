@@ -34,6 +34,10 @@ icu_plurals = "2"
 # ICU4X's decimal numbers (Unicode-3.0), which `icu_plurals` brings along: reads a count such as `1.50` with its
 # visible digits, which some languages' plural rules look at.
 fixed_decimal = "0.7"
+# ICU4X's number formatting (Unicode-3.0), from the same project, with the same CLDR data the browser's
+# `Intl.NumberFormat` writes numbers by: `:count` as `1.234,5` in German and `1,234.5` in English. Its `alloc` feature
+# writes a number as a `String`.
+icu_decimal = { version = "2", features = ["alloc"] }
 # Already a dependency of the two above. Its `sync` feature makes their data shareable between threads, so the
 # translator, which every request shares, can keep the plural rules it built.
 icu_provider = { version = "2", default-features = false, features = ["sync"] }

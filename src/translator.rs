@@ -3,6 +3,7 @@ use std::hash::Hash;
 use std::path::Path;
 use std::sync::{Arc, Mutex, PoisonError};
 
+use icu_decimal::DecimalFormatter;
 use icu_plurals::PluralRules;
 use serde_json::{Map, Value};
 
@@ -94,6 +95,9 @@ struct Inner {
     /// The plural rules of each locale with translations: a plural message is always chosen by the
     /// rules of the locale it was found in.
     plural_rules: HashMap<Locale, PluralRules>,
+    /// How each locale with translations writes numbers: `:count` in a plural message, as the
+    /// locale it was found in writes it.
+    formatters: HashMap<Locale, DecimalFormatter>,
 }
 
 impl Translator {
@@ -196,14 +200,18 @@ impl Translator {
     #[must_use]
     pub fn choice(&self, locale: &Locale, key: &str, count: impl Into<Count>, params: impl Into<Params>) -> String {
         let found = self.find(locale, key, |message, found_in| {
-            (message, self.0.plural_rules.get(found_in))
+            (
+                message,
+                self.0.plural_rules.get(found_in),
+                self.0.formatters.get(found_in),
+            )
         });
-        let Some((message, rules)) = found else {
+        let Some((message, rules, formatter)) = found else {
             return self.missing(locale, key);
         };
         let count = count.into();
         let mut params = params.into();
-        params.insert("count", &count);
+        params.insert("count", count.written(formatter));
 
         substitute(message.for_count(&count, rules), &params)
     }
@@ -459,10 +467,17 @@ impl TranslatorBuilder {
             .into_iter()
             .filter_map(|locale| Some((locale.clone(), plural::rules(&locale)?)))
             .collect();
+        let formatters = self
+            .catalog
+            .locales()
+            .into_iter()
+            .filter_map(|locale| Some((locale.clone(), plural::formatter(&locale)?)))
+            .collect();
 
         Translator(Arc::new(Inner {
             catalog: self.catalog,
             plural_rules,
+            formatters,
             default_locale,
             fallback_locale,
             fallbacks: self.fallbacks,

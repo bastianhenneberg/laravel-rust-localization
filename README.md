@@ -220,10 +220,10 @@ let de: Locale = "de".parse().unwrap();
 
 assert_eq!(translator.choice(&de, "roles", 0, ()), "Keine Rollen");
 assert_eq!(translator.choice(&de, "roles", 1, ()), "1 Rolle");
-assert_eq!(translator.choice(&de, "roles", 2.5, ()), "2.5 Rollen");
+assert_eq!(translator.choice(&de, "roles", 2.5, ()), "2,5 Rollen");
 ```
 
-The number may be any integer or floating-point number. An exact form such as `=0` wins over the plural forms. A message found through a fallback is chosen by the rules of the language it is written in. `trans` and `translate` give a plural message's `other` form.
+The number may be any integer or floating-point number, or one written out with `Count::parse("1.0")`, which keeps the digits a float drops: in English `1.0` is "1.0 roles", `1` "1 role". `:count` is the number as the message's language writes it, from CLDR as the browser's `Intl.NumberFormat`: `1,234.5` in English, `1.234,5` in German. Give `count` among the parameters to write it yourself. An exact form such as `=0` wins over the plural forms. A message found through a fallback is chosen by the rules of the language it is written in. `trans` and `translate` give a plural message's `other` form.
 
 ### Keys checked at build time
 
@@ -382,10 +382,13 @@ The props are `locale`, `fallbackLocale`, `dir`, `locales`, `localeSwitcher` (wh
 The exported translations keep a plural message whole, as `{"one": ":count role", "other": ":count roles"}`. One that comes from a fallback language names it under `@locale`, so it is chosen by that language's rules. [`js/choose.ts`](https://github.com/bastianhenneberg/laravel-rust-localization/blob/main/js/choose.ts) chooses its text with the browser's `Intl.PluralRules`, which names the same forms; copy it next to the function that fills your placeholders:
 
 ```ts
-import { choose, type Message } from '@/lib/choose';
+import { choose, type Message, written } from '@/lib/choose';
 
-const text = choose(translations.app.roles as Message, roles.length, locale);
+const message = translations.app.roles as Message;
+const text = choose(message, roles.length, locale).replaceAll(':count', written(roles.length, message, locale));
 ```
+
+`written` writes the number as the server does, in the language of the message; the tests check both against the same numbers.
 
 The package's tests check the browser and the server against the same list of numbers in English, German, French, Polish, Russian, Arabic and Japanese. A test that compares the keys of two languages must treat a plural message as one key: German and Polish give different forms of the same message. `Locale::plural_forms` tells which forms a language needs.
 
@@ -434,7 +437,7 @@ Translating never fails: a missing key returns the key. Errors come from the edg
 
 ## Limitations
 
-- **No number, date or currency formatting.** `:count` is the number as Rust writes it, such as `1000` or `2.5`, not `1.000` or `2,5`. Plural messages are cardinal ("3 roles"); ordinals ("3rd") and ranges ("1–3 roles") are not supported.
+- **No date or currency formatting.** Only `:count` is written as the language writes numbers; other placeholders take what they are given. Plural messages are cardinal ("3 roles"); ordinals ("3rd") and ranges ("1–3 roles") are not supported.
 - **No translated routes.** The locale comes from the query, a cookie or the browser, never from the URL path.
 - **Validation translation depends on the framework's wording.** It recognises the English messages of `laravel-rust` 0.3. A newer framework that rewords a message needs a matching update here. The package's tests make the framework write every message it can and fail when one isn't recognised, so a rewording shows up before a release, not in your application. Only the rules that need a database, a signed-in user or an uploaded file (`unique`, `current_password`, `file`, `image`, `mimes`, `extensions`, `min_kilobytes`, `max_kilobytes`) are compared with their wording alone.
 

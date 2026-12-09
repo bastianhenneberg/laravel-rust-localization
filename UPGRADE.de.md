@@ -4,7 +4,9 @@ English: [UPGRADE.md](UPGRADE.md).
 
 ## Von 0.2 auf 0.3
 
-Hebe die Anwendung zuerst auf laravel-rust 0.3, wie dessen `docs/upgrade.md` es beschreibt, und diese Abhängigkeit im selben Schritt auf `0.3`: Eine Anwendung auf laravel-rust 0.3 kann kein Paket für 0.2 nutzen. Sonst ändert sich nichts: Die Übersetzungsdateien, die Funktionen und die Validierungsmeldungen des Frameworks, die das Paket übersetzt, bleiben gleich.
+Hebe die Anwendung zuerst auf laravel-rust 0.3, wie dessen `docs/upgrade.md` es beschreibt, und diese Abhängigkeit im selben Schritt auf `0.3`: Eine Anwendung auf laravel-rust 0.3 kann kein Paket für 0.2 nutzen. Die Übersetzungsdateien, die Funktionen und die Validierungsmeldungen des Frameworks, die das Paket übersetzt, bleiben gleich.
+
+`:count` wird jetzt geschrieben, wie die Sprache der Nachricht Zahlen schreibt: im Deutschen `1.000` und `2,5`, wo es `1000` und `2.5` war. Ein Test, der den alten Text erwartet, ändert sich mit. Im Browser kopiere [`js/choose.ts`](https://github.com/bastianhenneberg/laravel-rust-localization/blob/main/js/choose.ts) neu und fülle `:count` mit dessen `written`, damit die Seite ihn wie der Server schreibt.
 
 ## Von 0.1 auf 0.2
 

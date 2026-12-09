@@ -12,17 +12,29 @@ The package runs on laravel-rust 0.3.
 
 1. Upgrade the application to laravel-rust 0.3 first, as its `docs/upgrade.md` describes, and raise this dependency
    to `0.3` in the same step: the earlier releases of this package need laravel-rust 0.2.
-2. Nothing changes in how you use the package. The framework's validation messages read as in 0.2, so
-   their translations stay.
+2. The framework's validation messages read as in 0.2, so their translations stay.
+3. `:count` is written as the message's language writes numbers: a test that expects `1000` or `2.5` in German
+   expects `1.000` or `2,5` now. In the browser, copy `js/choose.ts` again and fill `:count` with `written`.
+
+### Added
+
+- `Count::parse("1.0")`: a count written out, which keeps the digits a float drops, as some languages' plural forms
+  read them ("1.0 roles", "1 role" in English).
+- `written(count, message, locale)` in `js/choose.ts`: the browser writes `:count` as the server does, checked against
+  the same numbers in both.
 
 ### Changed
 
 - Requires laravel-rust 0.3.
+- `:count` is written as the language of the message writes numbers, from CLDR through ICU4X's `icu_decimal`, as the
+  browser's `Intl.NumberFormat` does: `1,234.5` in English, `1.234,5` in German, where it was `1234.5` for every
+  language. `count` given among the parameters still wins.
 
 ### Semver
 
 A minor release: the framework's types are part of the public API, and they are those of laravel-rust 0.3. Every
-function of the package and its signature stay.
+function of the package and its signature stay; `:count` reads differently in languages that group or separate
+digits otherwise than Rust.
 
 ## 0.2.0 – 2026-12-05
 

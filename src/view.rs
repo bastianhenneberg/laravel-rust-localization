@@ -179,7 +179,7 @@ mod tests {
             render(r#"{{ t_choice("roles", 2.5, name="Bo") }}"#, json!({}))
                 .await
                 .unwrap(),
-            "2.5 Rollen von Bo"
+            "2,5 Rollen von Bo"
         );
         let error = render(r#"{{ t_choice("roles", "many") }}"#, json!({}))
             .await
