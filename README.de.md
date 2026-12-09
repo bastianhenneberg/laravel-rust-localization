@@ -28,7 +28,7 @@ assert_eq!(translator.translate(&german, "greeting", [("name", "Ada")]), "Hallo,
 
 ## Herkunft
 
-Dieses Paket begann als Kopie von [`laravel-localization`](https://github.com/RanaMoizHaider/laravel-localization) 0.1.0 von Moiz Haider, veröffentlicht unter der MIT-Lizenz, deren Hinweis in `LICENSE` erhalten ist. Gegenüber dem Original läuft es auf `laravel-rust` 0.2, lässt Pluralformen, Zahlenformate und übersetzte Routen weg und bringt Validierungsmeldungen nur auf Englisch und Deutsch mit. Siehe `CHANGELOG.md`.
+Dieses Paket begann als Kopie von [`laravel-localization`](https://github.com/RanaMoizHaider/laravel-localization) 0.1.0 von Moiz Haider, veröffentlicht unter der MIT-Lizenz, deren Hinweis in `LICENSE` erhalten ist. Gegenüber dem Original läuft es auf `laravel-rust` 0.3, lässt übersetzte Routen weg und bringt Validierungsmeldungen nur auf Englisch und Deutsch mit. Siehe `CHANGELOG.md`.
 
 ## Voraussetzungen
 
