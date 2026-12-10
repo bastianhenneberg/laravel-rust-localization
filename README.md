@@ -140,7 +140,7 @@ Application::configure()
     })
 ```
 
-A build without the feature has none of the set's texts, so a test of your translations sees no text that only the left-out part uses. A set's text replaces the same key of the files loaded before it. A set that no locale has, such as a misspelt one, or a name that isn't a plain folder name, stops the application at startup.
+A build without the feature has none of the set's texts, so a test of your translations sees no text that only the left-out part uses. A set's text replaces the same key of the files loaded before it. A set that no locale has, such as a misspelt one, or a name that isn't a plain folder name, stops the application at startup. A set that only some locales have is no problem at startup: in the others its keys are missing like any other, so they show the fallback locale's text, or the bare key where that lacks it too. A locale counts as offered once it has texts, a set's included: a folder `lang/fr/` with only `lang/fr/notes/` makes French a language to choose as soon as `notes` is included, with little else translated.
 
 ### Placeholders
 

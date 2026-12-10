@@ -140,7 +140,7 @@ Application::configure()
     })
 ```
 
-Ein Build ohne das Feature hat keinen Text des Satzes, ein Test deiner Übersetzungen sieht also keinen Text, den nur der weggelassene Teil braucht. Ein Text eines Satzes ersetzt denselben Schlüssel der Dateien, die vor ihm geladen wurden. Ein Satz, den keine Sprache hat, etwa ein vertippter, oder ein Name, der kein schlichter Ordnername ist, hält die Anwendung beim Start an.
+Ein Build ohne das Feature hat keinen Text des Satzes, ein Test deiner Übersetzungen sieht also keinen Text, den nur der weggelassene Teil braucht. Ein Text eines Satzes ersetzt denselben Schlüssel der Dateien, die vor ihm geladen wurden. Ein Satz, den keine Sprache hat, etwa ein vertippter, oder ein Name, der kein schlichter Ordnername ist, hält die Anwendung beim Start an. Ein Satz, den nur manche Sprachen haben, stört den Start nicht: In den anderen fehlen seine Schlüssel wie jeder andere fehlende, sie zeigen also den Text der Fallback-Sprache, oder den nackten Schlüssel, wo auch der fehlt. Eine Sprache gilt als angeboten, sobald sie Texte hat, auch die eines eingeschlossenen Satzes: Ein Ordner `lang/fr/` mit nur `lang/fr/notes/` macht Französisch wählbar, sobald `notes` eingeschlossen ist, obwohl sonst kaum etwas übersetzt ist.
 
 ### Platzhalter
 

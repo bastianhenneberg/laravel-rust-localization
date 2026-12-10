@@ -82,7 +82,8 @@ impl LocalizationConfig {
     /// a build without it then has none of its texts.
     ///
     /// A set that no locale has, or a name that isn't a plain folder name, stops the application at
-    /// startup.
+    /// startup. A locale without the set falls back as for any missing key. A locale with no texts
+    /// but a set's is offered once the set is included.
     pub fn include(&mut self, set: impl Into<String>) -> &mut Self {
         self.sets.push(set.into());
         self
