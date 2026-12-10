@@ -2,6 +2,10 @@
 
 Deutsch: [UPGRADE.de.md](UPGRADE.de.md).
 
+## From 0.3 to 0.4
+
+Nothing changes for an application that names no text set. The configuration has a new field, `sets`: code that builds a `LocalizationConfig` with all its fields written out adds `sets: Vec::new()`, and one that uses `..LocalizationConfig::default()` needs no change. To keep the texts of a part a build may leave out apart, see [Text sets](README.md#text-sets).
+
 ## From 0.2 to 0.3
 
 Upgrade the application to laravel-rust 0.3 first, as its `docs/upgrade.md` describes, and raise this dependency to `0.3` in the same step: an application on laravel-rust 0.3 can't use a package built for 0.2. The translation files, the functions and the framework's validation messages, which the package translates, stay the same.

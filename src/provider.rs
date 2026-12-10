@@ -7,7 +7,7 @@ use laravel::foundation::{ApplicationBuilder, ServiceProvider};
 use laravel::http::{IntoResponse, Json, Redirect, Response, StatusCode};
 use laravel::validation::InvalidInput;
 
-use crate::catalog::Catalog;
+use crate::catalog::{Catalog, set_folders};
 use crate::config::LocalizationConfig;
 use crate::detect::{DetectLocale, Detector};
 use crate::error::Result;
@@ -29,8 +29,17 @@ pub(crate) fn build(config: &LocalizationConfig, base_path: &Path) -> Result<Bui
 
     let mut application = Catalog::new();
     application.add_directory(&lang)?;
+    let mut problems = Vec::new();
+    for set in &config.sets {
+        if let Some(problem) = set_problem(&lang, set)? {
+            problems.push(problem);
+            continue;
+        }
+        application.add_set(&lang, set)?;
+    }
 
-    let (supported, problems) = offered(config, &application.locales());
+    let (supported, locale_problems) = offered(config, &application.locales());
+    problems.extend(locale_problems);
 
     let mut catalog = if config.bundled_validation {
         Catalog::bundled()?
@@ -49,6 +58,25 @@ pub(crate) fn build(config: &LocalizationConfig, base_path: &Path) -> Result<Bui
         supported,
         problems,
     })
+}
+
+/// What is wrong with an included text set: a name that isn't a plain folder name, which could
+/// reach outside the translation directory, or a set no locale has, such as a misspelt one.
+fn set_problem(lang: &Path, set: &str) -> Result<Option<String>> {
+    let plain = !set.is_empty() && !set.starts_with('.') && !set.contains(['/', '\\']);
+    if !plain {
+        return Ok(Some(format!(
+            "the text set `{set}` is not a folder name, such as `notes`"
+        )));
+    }
+    if !lang.is_dir() || set_folders(lang, set)?.is_empty() {
+        return Ok(Some(format!(
+            "the text set `{set}` is included, but no `{}` has it",
+            lang.join("<locale>").join(set).display()
+        )));
+    }
+
+    Ok(None)
 }
 
 /// What the provider builds from the settings.
@@ -283,5 +311,64 @@ mod tests {
         let (_, problems) = offered(&settings("de", &["en"]), &folders(&["de", "en"]));
 
         assert_eq!(problems, ["APP_LOCALE=de is missing from APP_LOCALES=en"]);
+    }
+
+    fn fixtures() -> PathBuf {
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures")
+    }
+
+    fn with_sets(sets: &[&str]) -> LocalizationConfig {
+        let mut config = LocalizationConfig {
+            lang_path: PathBuf::from("app-lang"),
+            ..LocalizationConfig::default()
+        };
+        for set in sets {
+            config.include(*set);
+        }
+
+        config
+    }
+
+    #[test]
+    fn an_included_set_adds_to_the_groups_under_their_own_keys() {
+        let built = build(&with_sets(&["notes"]), &fixtures()).unwrap();
+        let german = Locale::parse("de").unwrap();
+
+        assert!(built.problems.is_empty(), "{:?}", built.problems);
+        assert_eq!(built.translator.translate(&german, "messages.note", ()), "Notiz");
+        assert_eq!(built.translator.translate(&german, "messages.title", ()), "Kontakt");
+    }
+
+    #[test]
+    fn a_set_nobody_includes_stays_out() {
+        let built = build(&with_sets(&[]), &fixtures()).unwrap();
+
+        assert!(!built.translator.has(&Locale::english(), "messages.note"));
+        assert!(!built.translator.has(&Locale::english(), "notes.messages.note"));
+    }
+
+    #[test]
+    fn a_set_no_locale_has_is_a_problem() {
+        let built = build(&with_sets(&["notse"]), &fixtures()).unwrap();
+
+        assert_eq!(
+            built.problems,
+            [format!(
+                "the text set `notse` is included, but no `{}` has it",
+                fixtures().join("app-lang/<locale>/notse").display()
+            )]
+        );
+    }
+
+    #[test]
+    fn a_set_must_be_a_folder_name() {
+        for name in ["", "../lang", "notes/more", ".hidden"] {
+            let built = build(&with_sets(&[name]), &fixtures()).unwrap();
+
+            assert_eq!(
+                built.problems,
+                [format!("the text set `{name}` is not a folder name, such as `notes`")]
+            );
+        }
     }
 }

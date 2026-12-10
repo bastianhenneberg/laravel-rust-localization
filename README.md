@@ -120,6 +120,28 @@ lang/
 
 The directory is `lang` in your project, or `LANG_PATH`.
 
+### Text sets
+
+A part of your application that a build may leave out, such as a module behind a Cargo feature, keeps its texts in a **set**: a folder inside each locale, `lang/<locale>/<set>/<group>.json`. A set is loaded only when the application includes it, and then its keys are the same as a group's directly in `lang/<locale>/`: `lang/en/notes/app.json` adds to `app.`, so a set can add to any group.
+
+```text
+lang/
+  en/
+    app.json              {"title": "My app"}          key: app.title
+    notes/
+      app.json            {"notes": {"title": "Notes"}} key: app.notes.title, only with the set `notes`
+```
+
+```rust,ignore
+Application::configure()
+    .with_localization_config(|localization| {
+        #[cfg(feature = "notes")]
+        localization.include("notes");
+    })
+```
+
+A build without the feature has none of the set's texts, so a test of your translations sees no text that only the left-out part uses. A set's text replaces the same key of the files loaded before it. A set that no locale has, such as a misspelt one, or a name that isn't a plain folder name, stops the application at startup.
+
 ### Placeholders
 
 A placeholder is a colon and a name. For a value named `name`:
@@ -409,6 +431,7 @@ Application::configure()
 | `remember` | none | `true` | Set the cookie when the query parameter chose the locale. |
 | `bundled_validation` | none | `true` | Load the validation messages that ship with the package. |
 | `translate_validation` | none | `true` | Translate the framework's validation messages. |
+| `sets` | none | none | The [text sets](#text-sets) to load as well; add one with `include`. |
 
 A value in the environment that isn't a locale, such as `APP_LOCALE=nope!`, or a translation file that can't be read, **stops the application at startup** with a message that names the problem, rather than failing on the first request.
 

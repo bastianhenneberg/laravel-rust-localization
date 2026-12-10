@@ -200,3 +200,43 @@ async fn settings_in_code_change_what_the_environment_set() {
 
     app.get("/").header("accept-language", "de").await.assert_see("en");
 }
+
+#[laravel::test]
+async fn an_included_text_set_translates_as_the_files_around_it() {
+    let app = configure()
+        .with_localization_config(|localization| {
+            localization.include("notes");
+        })
+        .with_routing(|routing, _| {
+            routing.web(|route| {
+                route.get("/note", async || laravel_rust_localization::trans("messages.note"));
+            });
+        })
+        .create();
+
+    app.get("/note")
+        .header("accept-language", "de")
+        .await
+        .assert_see("Notiz");
+    app.get("/note")
+        .header("accept-language", "en")
+        .await
+        .assert_see("Note");
+}
+
+#[laravel::test]
+async fn an_included_text_set_no_locale_has_stops_the_application() {
+    let app = configure()
+        .with_localization_config(|localization| {
+            localization.include("notse");
+        })
+        .create();
+
+    let error = app
+        .boot()
+        .await
+        .expect_err("the application should not start")
+        .to_string();
+
+    assert!(error.contains("the text set `notse` is included"), "{error}");
+}

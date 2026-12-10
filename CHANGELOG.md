@@ -4,6 +4,24 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
 [Semantic Versioning](https://semver.org/).
 
+## 0.4.0 – Unreleased
+
+Text sets: the texts of a part of an application that a build may leave out.
+
+### Upgrading
+
+Nothing changes for an application that names no set. Code that builds a `LocalizationConfig` with all its fields
+written out adds `sets: Vec::new()`; one that uses `..LocalizationConfig::default()`, as the examples do, needs no
+change.
+
+### Added
+
+- Text sets: `lang/<locale>/<set>/<group>.json`, loaded only with `LocalizationConfig::include("<set>")`, under the
+  same keys as the groups in `lang/<locale>/`. A set that no locale has, or a name that isn't a plain folder name,
+  stops the application at startup.
+- `Catalog::add_set`, the same for a catalog of your own.
+- `LocalizationConfig::sets`, the sets to load.
+
 ## 0.3.0 – 2026-12-09
 
 The package runs on laravel-rust 0.3.

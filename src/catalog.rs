@@ -1,6 +1,6 @@
 use std::collections::{BTreeSet, HashMap};
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use laravel::embed::Embedded;
 use serde_json::Value;
@@ -20,8 +20,8 @@ type Layer = HashMap<Locale, HashMap<String, Message>>;
 ///
 /// A catalog is built from layers. A key found in a later layer replaces the same key in an earlier
 /// one, so an application's files override a package's. Add layers with
-/// [`add_directory`](Self::add_directory), [`add_embedded`](Self::add_embedded), and
-/// [`add_json`](Self::add_json).
+/// [`add_directory`](Self::add_directory), [`add_set`](Self::add_set),
+/// [`add_embedded`](Self::add_embedded), and [`add_json`](Self::add_json).
 ///
 /// # File layout
 ///
@@ -128,6 +128,35 @@ impl Catalog {
         Ok(self)
     }
 
+    /// Adds a text set of a `lang` directory as a new layer: the groups in `<locale>/<set>/`, such
+    /// as `lang/en/notes/app.json`, under the same keys a group directly in `<locale>/` has. So a
+    /// set can add to any group, and a part of an application brings its texts along with it. A set
+    /// that doesn't exist adds nothing.
+    ///
+    /// # Errors
+    ///
+    /// [`LocalizationError::Io`] when a folder or file can't be read, and
+    /// [`LocalizationError::InvalidFile`] when a file isn't valid JSON or isn't a translation file.
+    pub fn add_set(&mut self, path: impl AsRef<Path>, set: &str) -> Result<&mut Self> {
+        let path = path.as_ref();
+        if !path.is_dir() {
+            return Ok(self);
+        }
+
+        let mut layer = Layer::new();
+        for (locale, folder) in set_folders(path, set)? {
+            for file in sorted_entries(&folder)? {
+                let file_path = file.path();
+                if let Some(group) = json_stem(&file_path) {
+                    load_file(&mut layer, &locale, Some(&group), &file_path)?;
+                }
+            }
+        }
+        self.layers.push(layer);
+
+        Ok(self)
+    }
+
     /// Adds translations embedded in the binary with `laravel::embed!`, such as a package's
     /// `lang` folder, as a new layer.
     ///
@@ -223,6 +252,22 @@ fn locale_named(name: &str) -> Option<Locale> {
     }
 
     Locale::parse(name).ok()
+}
+
+/// The folders of a text set in a `lang` directory, one for each locale that has it.
+pub(crate) fn set_folders(path: &Path, set: &str) -> Result<Vec<(Locale, PathBuf)>> {
+    let mut folders = Vec::new();
+    for entry in sorted_entries(path)? {
+        let Some(locale) = locale_named(&entry.file_name().to_string_lossy()) else {
+            continue;
+        };
+        let folder = entry.path().join(set);
+        if folder.is_dir() {
+            folders.push((locale, folder));
+        }
+    }
+
+    Ok(folders)
 }
 
 fn sorted_entries(path: &Path) -> Result<Vec<fs::DirEntry>> {

@@ -25,6 +25,7 @@ pub enum Source {
 /// | `fallback_locale` | `APP_FALLBACK_LOCALE` | `en` |
 /// | `supported` | `APP_LOCALES`, such as `en,fr,pt-BR` | every locale in the translation directory |
 /// | `lang_path` | `LANG_PATH` | `lang` |
+/// | `sets` | none | no set |
 ///
 /// A variable that isn't a locale stops the application at startup, named among the framework's own
 /// problems. Set the rest in code with
@@ -69,9 +70,24 @@ pub struct LocalizationConfig {
     /// English messages from your own validation rules, as `(rule name, template)`, so they can be
     /// translated too. See [`add_validation_template`](Self::add_validation_template).
     pub validation_templates: Vec<(String, String)>,
+    /// The text sets to load besides the translation directory's own files, in this order: each one
+    /// the groups in `<locale>/<set>/`, such as `lang/en/notes/app.json`. See [`include`](Self::include).
+    pub sets: Vec<String>,
 }
 
 impl LocalizationConfig {
+    /// Loads the text set `set` as well: the groups in `lang/<locale>/<set>/`, under the same keys as
+    /// the groups in `lang/<locale>/`, so a set can add to any of them. A part of an application
+    /// that a build may leave out keeps its texts in a set, and names it only when it is built in:
+    /// a build without it then has none of its texts.
+    ///
+    /// A set that no locale has, or a name that isn't a plain folder name, stops the application at
+    /// startup.
+    pub fn include(&mut self, set: impl Into<String>) -> &mut Self {
+        self.sets.push(set.into());
+        self
+    }
+
     /// Teaches the validation translator the English message of one of your own rules, such as
     /// `"The :attribute field must not contain spaces."`. Put its translations under
     /// `validation.<name>` in your language files.

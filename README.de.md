@@ -120,6 +120,28 @@ lang/
 
 Das Verzeichnis ist `lang` in deinem Projekt oder `LANG_PATH`.
 
+### Textsätze
+
+Ein Teil deiner Anwendung, den ein Build weglassen kann, etwa ein Modul hinter einem Cargo-Feature, legt seine Texte in einen **Satz**: einen Ordner in jeder Sprache, `lang/<sprache>/<satz>/<gruppe>.json`. Ein Satz wird nur geladen, wenn die Anwendung ihn einschließt, und dann sind seine Schlüssel dieselben wie die einer Gruppe direkt in `lang/<sprache>/`: `lang/de/notes/app.json` ergänzt `app.`, ein Satz kann also jede Gruppe ergänzen.
+
+```text
+lang/
+  de/
+    app.json              {"title": "Meine App"}       Schlüssel: app.title
+    notes/
+      app.json            {"notes": {"title": "Notizen"}} Schlüssel: app.notes.title, nur mit dem Satz `notes`
+```
+
+```rust,ignore
+Application::configure()
+    .with_localization_config(|localization| {
+        #[cfg(feature = "notes")]
+        localization.include("notes");
+    })
+```
+
+Ein Build ohne das Feature hat keinen Text des Satzes, ein Test deiner Übersetzungen sieht also keinen Text, den nur der weggelassene Teil braucht. Ein Text eines Satzes ersetzt denselben Schlüssel der Dateien, die vor ihm geladen wurden. Ein Satz, den keine Sprache hat, etwa ein vertippter, oder ein Name, der kein schlichter Ordnername ist, hält die Anwendung beim Start an.
+
 ### Platzhalter
 
 Ein Platzhalter ist ein Doppelpunkt und ein Name. Für einen Wert namens `name`:
@@ -409,6 +431,7 @@ Application::configure()
 | `remember` | keine | `true` | Setzt das Cookie, wenn der Query-Parameter die Sprache gewählt hat. |
 | `bundled_validation` | keine | `true` | Lädt die mitgelieferten Validierungsmeldungen. |
 | `translate_validation` | keine | `true` | Übersetzt die Validierungsmeldungen des Frameworks. |
+| `sets` | keine | keiner | Die [Textsätze](#textsätze), die dazu geladen werden; einen fügt `include` hinzu. |
 
 Ein Wert in der Umgebung, der keine Sprache ist, etwa `APP_LOCALE=nope!`, oder eine Übersetzungsdatei, die sich nicht lesen lässt, **hält die Anwendung beim Start an** und nennt das Problem, statt erst bei der ersten Anfrage zu scheitern.
 
