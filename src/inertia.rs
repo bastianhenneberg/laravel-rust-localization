@@ -1,6 +1,6 @@
 //! Sharing the locale and translations with Inertia pages.
 
-use laravel::inertia::Props;
+use laravel::inertia::{IntoProp, Prop, Props};
 
 use crate::scope::Scope;
 
@@ -25,7 +25,8 @@ use crate::scope::Scope;
 /// ```
 ///
 /// The props are `locale`, `fallbackLocale`, `dir`, `locales`, `localeSwitcher` (whether there is more
-/// than one locale to choose), and `translations`. Outside a request
+/// than one locale to choose), and `translations`: on every visit, or once for each locale and version of the texts
+/// with [`translations_once`](crate::LocalizationConfig::translations_once). Outside a request
 /// there is no locale, so the result is empty.
 #[must_use]
 pub fn shared(groups: &[&str]) -> Props {
@@ -46,8 +47,21 @@ pub fn shared(groups: &[&str]) -> Props {
         dir => if scope.locale().is_rtl() { "rtl" } else { "ltr" },
         localeSwitcher => locales.len() > 1,
         locales => locales,
-        translations => translator.exported(scope.locale(), groups).as_ref(),
+        translations => translations(&scope, groups),
     }
+}
+
+/// The translations of the scope's locale in `groups`: with
+/// [`translations_once`](crate::LocalizationConfig::translations_once), once for each locale and version, under a key
+/// the client keeps them by, so a new language or changed texts come at once.
+fn translations(scope: &Scope, groups: &[&str]) -> Prop {
+    let exported = scope.translator().exported(scope.locale(), groups);
+    if !scope.translations_once() {
+        return exported.texts.clone().into_prop();
+    }
+    let key = format!("translations.{}.{}", scope.locale().tag(), exported.version);
+
+    laravel::inertia::once(async move || exported.texts.clone()).once_as(key)
 }
 
 #[cfg(test)]

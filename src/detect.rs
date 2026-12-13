@@ -192,6 +192,7 @@ pub struct DetectLocale {
     translator: Translator,
     detector: Arc<Detector>,
     cookie: String,
+    translations_once: bool,
 }
 
 impl DetectLocale {
@@ -202,6 +203,7 @@ impl DetectLocale {
             translator,
             detector: Arc::new(detector),
             cookie: config.cookie.clone(),
+            translations_once: config.translations_once,
         }
     }
 }
@@ -213,7 +215,8 @@ impl Middleware for DetectLocale {
         let tag = detected.locale.tag();
 
         let scope = Scope::new(self.translator.clone(), detected.locale.clone())
-            .with_supported(Arc::clone(&self.detector.supported));
+            .with_supported(Arc::clone(&self.detector.supported))
+            .sending_translations_once(self.translations_once);
         let chosen = Arc::new(Mutex::new(None));
         let mut response = CHOSEN.scope(Arc::clone(&chosen), scope.run(next.run(request))).await;
 

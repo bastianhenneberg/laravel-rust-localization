@@ -91,7 +91,7 @@ struct Inner {
     /// The chains of any other locale a caller asks for.
     other_chains: Cache<Locale, Arc<[Locale]>>,
     /// What [`Translator::export`] built, by locale and groups: every Inertia page asks for the same.
-    exports: Cache<(Locale, Vec<String>), Arc<Value>>,
+    exports: Cache<(Locale, Vec<String>), Arc<Exported>>,
     /// The plural rules of each locale with translations: a plural message is always chosen by the
     /// rules of the locale it was found in.
     plural_rules: HashMap<Locale, PluralRules>,
@@ -253,16 +253,16 @@ impl Translator {
     /// ```
     #[must_use]
     pub fn export(&self, locale: &Locale, groups: &[&str]) -> Value {
-        self.exported(locale, groups).as_ref().clone()
+        self.exported(locale, groups).texts.clone()
     }
 
     /// [`export`](Self::export), built once for each locale and set of groups.
-    pub(crate) fn exported(&self, locale: &Locale, groups: &[&str]) -> Arc<Value> {
+    pub(crate) fn exported(&self, locale: &Locale, groups: &[&str]) -> Arc<Exported> {
         let key = (locale.clone(), groups.iter().map(|group| (*group).to_owned()).collect());
 
         self.0
             .exports
-            .get_or_insert_with(key, || Arc::new(self.build_export(locale, groups)))
+            .get_or_insert_with(key, || Arc::new(Exported::new(self.build_export(locale, groups))))
     }
 
     fn build_export(&self, locale: &Locale, groups: &[&str]) -> Value {
@@ -489,6 +489,34 @@ impl TranslatorBuilder {
     }
 }
 
+/// The translations of a locale and groups, as [`Translator::export`] gives them, and a version that
+/// changes when they do.
+#[derive(Debug)]
+pub(crate) struct Exported {
+    pub(crate) texts: Value,
+    #[cfg(feature = "inertia")]
+    pub(crate) version: String,
+}
+
+impl Exported {
+    fn new(texts: Value) -> Self {
+        Self {
+            #[cfg(feature = "inertia")]
+            version: format!("{:016x}", fnv1a(texts.to_string().as_bytes())),
+            texts,
+        }
+    }
+}
+
+/// FNV-1a, 64 bits: the same texts give the same number in every build and on every server, and it
+/// only tells versions apart, so it needs no cryptographic hash.
+#[cfg(feature = "inertia")]
+fn fnv1a(bytes: &[u8]) -> u64 {
+    bytes.iter().fold(0xcbf2_9ce4_8422_2325, |hash, byte| {
+        (hash ^ u64::from(*byte)).wrapping_mul(0x0100_0000_01b3)
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -515,7 +543,39 @@ mod tests {
         let first = translator.exported(&english, &["messages"]);
         assert!(Arc::ptr_eq(&first, &translator.exported(&english, &["messages"])));
         assert!(!Arc::ptr_eq(&first, &translator.exported(&english, &[])));
-        assert_eq!(*first, translator.export(&english, &["messages"]));
+        assert_eq!(first.texts, translator.export(&english, &["messages"]));
+    }
+
+    #[cfg(feature = "inertia")]
+    #[test]
+    fn an_export_has_a_version_that_changes_with_its_texts() {
+        let translator_saying = |hello: &str| {
+            let mut catalog = Catalog::new();
+            catalog
+                .add_json(&Locale::english(), Some("messages"), &format!(r#"{{"hi": "{hello}"}}"#))
+                .unwrap();
+            Translator::builder().catalog(catalog).build()
+        };
+        let english = Locale::english();
+        let version = |translator: &Translator| translator.exported(&english, &["messages"]).version.clone();
+
+        assert_eq!(
+            version(&translator_saying("Hello")),
+            version(&translator_saying("Hello"))
+        );
+        assert_ne!(
+            version(&translator_saying("Hello")),
+            version(&translator_saying("Hello!"))
+        );
+        assert_eq!(version(&translator_saying("Hello")).len(), 16);
+    }
+
+    #[cfg(feature = "inertia")]
+    #[test]
+    fn the_version_is_fnv_1a() {
+        assert_eq!(fnv1a(b""), 0xcbf2_9ce4_8422_2325);
+        assert_eq!(fnv1a(b"a"), 0xaf63_dc4c_8601_ec8c);
+        assert_eq!(fnv1a(b"foobar"), 0x8594_4171_f739_67e8);
     }
 
     #[test]

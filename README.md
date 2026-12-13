@@ -404,6 +404,27 @@ impl inertia::Middleware for HandleInertiaRequests {
 
 The props are `locale`, `fallbackLocale`, `dir`, `locales`, `localeSwitcher` (whether there is more than one locale to choose) and `translations`. Name the groups you need, rather than sending every translation to every page.
 
+### Translations once
+
+By default every visit carries the translations, and they are most of what a page change sends. With
+`translations_once`, a page change sends them only when the client doesn't have them yet: on the first visit, in another
+language, or after the texts changed with a deploy. The client keeps them under a key such as `translations.de.<version>`,
+the version a hash of the texts, and the page reads `translations` as before.
+
+```rust,ignore
+Application::configure()
+    .with_localization_config(|localization| localization.translations_once = true)
+```
+
+Turn it on only once your language menu flushes Inertia's prefetch cache after the language changed:
+
+```tsx
+<Form action={updateLocale()} options={{ onSuccess: () => router.flushAll() }}>
+```
+
+A page prefetched before the change still names the old language's key. Without the flush, that page would come without
+any translations; while every visit sends them, it comes in the old language instead.
+
 ### Plural messages in the browser
 
 The exported translations keep a plural message whole, as `{"one": ":count role", "other": ":count roles"}`. One that comes from a fallback language names it under `@locale`, so it is chosen by that language's rules. [`js/choose.ts`](https://github.com/bastianhenneberg/laravel-rust-localization/blob/main/js/choose.ts) chooses its text with the browser's `Intl.PluralRules`, which names the same forms; copy it next to the function that fills your placeholders:
@@ -447,6 +468,7 @@ Application::configure()
 | `cookie` | none | `locale` | The cookie that keeps the locale `remember_locale` chose. |
 | `bundled_validation` | none | `true` | Load the validation messages that ship with the package. |
 | `translate_validation` | none | `true` | Translate the framework's validation messages. |
+| `translations_once` | none | `false` | Send Inertia pages the [translations once](#translations-once) for each locale and version of the texts. |
 | `sets` | none | none | The [text sets](#text-sets) to load as well; add one with `include`. |
 
 A value in the environment that isn't a locale, such as `APP_LOCALE=nope!`, or a translation file that can't be read, **stops the application at startup** with a message that names the problem, rather than failing on the first request.

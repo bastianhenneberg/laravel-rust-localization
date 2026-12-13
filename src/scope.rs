@@ -33,6 +33,7 @@ pub struct Scope {
     translator: Translator,
     locale: Locale,
     supported: Option<Arc<[Locale]>>,
+    translations_once: bool,
 }
 
 tokio::task_local! {
@@ -47,6 +48,7 @@ impl Scope {
             translator,
             locale,
             supported: None,
+            translations_once: false,
         }
     }
 
@@ -56,6 +58,19 @@ impl Scope {
     pub fn with_supported(mut self, supported: impl Into<Arc<[Locale]>>) -> Self {
         self.supported = Some(supported.into());
         self
+    }
+
+    /// The same scope, sending Inertia pages the translations once, as
+    /// [`LocalizationConfig::translations_once`](crate::LocalizationConfig::translations_once) says.
+    pub(crate) const fn sending_translations_once(mut self, once: bool) -> Self {
+        self.translations_once = once;
+        self
+    }
+
+    /// Whether Inertia pages get the translations once instead of on every visit.
+    #[cfg(feature = "inertia")]
+    pub(crate) const fn translations_once(&self) -> bool {
+        self.translations_once
     }
 
     /// The locales the application offers, when the scope knows them.

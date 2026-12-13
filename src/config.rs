@@ -77,6 +77,11 @@ pub struct LocalizationConfig {
     /// The text sets to load besides the translation directory's own files, in this order: each one
     /// the groups in `<locale>/<set>/`, such as `lang/en/notes/app.json`. See [`include`](Self::include).
     pub sets: Vec<String>,
+    /// Whether [`inertia::shared`](crate::inertia::shared) sends the translations once for each locale and
+    /// version of the texts, instead of on every visit. Defaults to `false`. Turn it on once the
+    /// application's language menu flushes Inertia's prefetch cache: a page prefetched before the
+    /// language changed would otherwise come without translations. The README has the line.
+    pub translations_once: bool,
 }
 
 impl LocalizationConfig {
