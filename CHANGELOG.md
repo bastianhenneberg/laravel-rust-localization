@@ -4,6 +4,15 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
 [Semantic Versioning](https://semver.org/).
 
+## 0.5.2 – 2026-12-13
+
+### Added
+
+- `LocalizationConfig::translations_once`: Inertia pages get the translations once for each locale and version of the
+  texts, instead of on every visit, where they are most of what a page change sends. Off by default: turn it on once
+  the application's language menu calls `router.flushAll()` after the language changed, or a page prefetched before
+  comes without translations. The README has the line.
+
 ## 0.5.1 – 2026-12-13
 
 ### Fixed
