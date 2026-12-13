@@ -66,15 +66,24 @@ Nothing to migrate: translations live in files, not in the database.
 
 ## 4. Connect users
 
-Optional. The package picks the locale from the request. If your users choose a language in their profile, run your own middleware inside the locale middleware and start a new `Scope` with their choice:
+Optional. The package picks the locale from the request. If your users choose a language in their profile, run your own middleware inside the locale middleware and switch the request's scope to their choice:
 
 ```rust,ignore
-use laravel_rust_localization::Scope;
+use laravel_rust_localization::{Scope, negotiate};
 
-let Some(scope) = Scope::current() else { return Ok(next.run(request).await) };
-let chosen = Scope::new(scope.translator().clone(), user_locale).with_supported(supported);
-Ok(chosen.run(next.run(request)).await)
+#[middleware]
+async fn profile_locale(auth: Auth<User>, request: Request, next: Next) -> laravel::Result<Response> {
+    let (Some(user), Some(scope)) = (auth.user().await?, Scope::current()) else {
+        return Ok(next.run(request).await);
+    };
+    let chosen = user.locale.as_deref().and_then(|tag| negotiate(tag, scope.supported().unwrap_or_default()));
+    let Some(chosen) = chosen else { return Ok(next.run(request).await) };
+
+    Ok(scope.with_locale(chosen).run(next.run(request)).await)
+}
 ```
+
+`with_locale` keeps the rest of the scope, so `translations_once` still holds and `Content-Language` names the user's language. A scope started with `Scope::new` knows neither the supported locales nor `translations_once`.
 
 An email to someone else should be in their language, not in the language of whoever's request sent it. Implement `PrefersLocale` for your user and send with `in_locale_of`, which works in a request, a job and a console command alike:
 

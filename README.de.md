@@ -66,15 +66,24 @@ Nichts zu migrieren: Übersetzungen liegen in Dateien, nicht in der Datenbank.
 
 ## 4. Benutzer anbinden
 
-Freiwillig. Das Paket nimmt die Sprache aus der Anfrage. Wählen deine Benutzer eine Sprache in ihrem Profil, führe eine eigene Middleware innerhalb der Sprach-Middleware aus und starte einen neuen `Scope` mit ihrer Wahl:
+Freiwillig. Das Paket nimmt die Sprache aus der Anfrage. Wählen deine Benutzer eine Sprache in ihrem Profil, führe eine eigene Middleware innerhalb der Sprach-Middleware aus und stelle den Scope der Anfrage auf ihre Wahl um:
 
 ```rust,ignore
-use laravel_rust_localization::Scope;
+use laravel_rust_localization::{Scope, negotiate};
 
-let Some(scope) = Scope::current() else { return Ok(next.run(request).await) };
-let chosen = Scope::new(scope.translator().clone(), user_locale).with_supported(supported);
-Ok(chosen.run(next.run(request)).await)
+#[middleware]
+async fn profile_locale(auth: Auth<User>, request: Request, next: Next) -> laravel::Result<Response> {
+    let (Some(user), Some(scope)) = (auth.user().await?, Scope::current()) else {
+        return Ok(next.run(request).await);
+    };
+    let chosen = user.locale.as_deref().and_then(|tag| negotiate(tag, scope.supported().unwrap_or_default()));
+    let Some(chosen) = chosen else { return Ok(next.run(request).await) };
+
+    Ok(scope.with_locale(chosen).run(next.run(request)).await)
+}
 ```
+
+`with_locale` behält den Rest des Scopes: `translations_once` gilt weiter, und `Content-Language` nennt die Sprache des Benutzers. Ein mit `Scope::new` neu gestarteter Scope kennt weder die angebotenen Sprachen noch `translations_once`.
 
 Eine E-Mail an jemand anderen gehört in dessen Sprache, nicht in die Sprache dessen, dessen Anfrage sie auslöst. Implementiere `PrefersLocale` für deinen Benutzer und sende mit `in_locale_of`; das geht in einer Anfrage, einem Job und einem Konsolenbefehl gleich:
 

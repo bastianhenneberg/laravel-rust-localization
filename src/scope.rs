@@ -1,6 +1,6 @@
 //! The locale of the request being handled, and `trans` functions that use it.
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use crate::config::LocalizationConfig;
 use crate::locale::Locale;
@@ -34,10 +34,12 @@ pub struct Scope {
     locale: Locale,
     supported: Option<Arc<[Locale]>>,
     translations_once: bool,
+    switched: bool,
 }
 
 tokio::task_local! {
     static SCOPE: Scope;
+    static SWITCHED_TO: Arc<Mutex<Option<Locale>>>;
 }
 
 impl Scope {
@@ -49,6 +51,7 @@ impl Scope {
             locale,
             supported: None,
             translations_once: false,
+            switched: false,
         }
     }
 
@@ -58,6 +61,35 @@ impl Scope {
     pub fn with_supported(mut self, supported: impl Into<Arc<[Locale]>>) -> Self {
         self.supported = Some(supported.into());
         self
+    }
+
+    /// The same scope in another locale, such as the one a user chose in their profile: the translator, the locales
+    /// the application offers and how Inertia pages get the translations stay as they were. Give a locale the
+    /// application offers; [`negotiate`](crate::negotiate) with [`supported`](Self::supported) finds it.
+    ///
+    /// Run the rest of the request in it from a middleware inside [`DetectLocale`](crate::DetectLocale), and the
+    /// response's `Content-Language` names this locale instead of the detected one.
+    ///
+    /// ```
+    /// use laravel_rust_localization::{Locale, Scope, Translator};
+    ///
+    /// # fn main() -> Result<(), laravel_rust_localization::LocalizationError> {
+    /// let scope = Scope::new(Translator::builder().build(), Locale::english()).with_supported([Locale::english(), Locale::parse("de")?]);
+    ///
+    /// let german = scope.with_locale(Locale::parse("de")?);
+    ///
+    /// assert_eq!(german.locale().tag(), "de");
+    /// assert_eq!(german.supported().map(<[Locale]>::len), Some(2));
+    /// # Ok(())
+    /// # }
+    /// ```
+    #[must_use]
+    pub fn with_locale(self, locale: Locale) -> Self {
+        Self {
+            locale,
+            switched: true,
+            ..self
+        }
     }
 
     /// The same scope, sending Inertia pages the translations once, as
@@ -99,8 +131,27 @@ impl Scope {
 
     /// Runs a future inside this scope.
     pub async fn run<F: Future>(self, future: F) -> F::Output {
+        if self.switched {
+            SWITCHED_TO
+                .try_with(|switched_to| {
+                    if let Ok(mut switched_to) = switched_to.lock() {
+                        *switched_to = Some(self.locale.clone());
+                    }
+                })
+                .unwrap_or_default();
+        }
         SCOPE.scope(self, future).await
     }
+}
+
+/// Runs `future`, and returns with its output the locale the last scope made by [`Scope::with_locale`] that ran
+/// inside it switched to, if any.
+pub(crate) async fn noting_switches<F: Future>(future: F) -> (F::Output, Option<Locale>) {
+    let switched_to = Arc::new(Mutex::new(None));
+    let output = SWITCHED_TO.scope(Arc::clone(&switched_to), future).await;
+    let locale = switched_to.lock().ok().and_then(|mut locale| locale.take());
+
+    (output, locale)
 }
 
 /// The locale of the current request, or `None` outside one.
@@ -189,4 +240,29 @@ pub fn trans_choice(key: &str, count: impl Into<Count>, params: impl Into<Params
     SCOPE
         .try_with(|scope| scope.translator.choice(&scope.locale, key, count, params))
         .unwrap_or_else(|_| key.to_owned())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn notes_only_the_locale_the_application_switched_to() {
+        let english = Scope::new(Translator::builder().build(), Locale::english());
+        let german = Locale::parse("de").unwrap();
+        let french = Locale::parse("fr").unwrap();
+
+        let ((), switched_to) = noting_switches(english.clone().with_locale(german.clone()).run(async {
+            Scope::new(Translator::builder().build(), french).run(async {}).await;
+        }))
+        .await;
+        assert_eq!(
+            switched_to,
+            Some(german),
+            "a scope of its own, as for an email, switches nothing"
+        );
+
+        let ((), switched_to) = noting_switches(english.run(async {})).await;
+        assert_eq!(switched_to, None);
+    }
 }

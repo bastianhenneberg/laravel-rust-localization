@@ -4,6 +4,19 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
 [Semantic Versioning](https://semver.org/).
 
+## 0.5.3 – 2026-12-13
+
+### Added
+
+- `Scope::with_locale`: the same scope in another locale, for a middleware that sets the language a user chose in their
+  profile. The translator, the supported locales and `translations_once` stay as they were.
+
+### Fixed
+
+- A middleware that sets the language itself no longer loses `translations_once`: the README showed it starting a
+  scope with `Scope::new`, which sends every page the translations again. Use `scope.with_locale(locale)` instead.
+- `Content-Language` names the locale the application switched to with `Scope::with_locale`, not the detected one.
+
 ## 0.5.2 – 2026-12-13
 
 ### Added

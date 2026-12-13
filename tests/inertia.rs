@@ -3,10 +3,11 @@
 #![cfg(feature = "inertia")]
 
 use laravel::foundation::ApplicationBuilder;
+use laravel::http::{Next, middleware};
 use laravel::inertia::{self, Props};
 use laravel::prelude::*;
 use laravel::testing::prelude::*;
-use laravel_rust_localization::LocalizationExt;
+use laravel_rust_localization::{Locale, LocalizationExt, Scope};
 
 struct HandleInertiaRequests;
 
@@ -49,6 +50,28 @@ fn once() -> Application {
     configure()
         .with_localization_config(|localization| localization.translations_once = true)
         .create()
+}
+
+/// An application whose own middleware switches every visitor to German, as one that keeps a language in the profile.
+fn once_with_a_profile_language() -> Application {
+    configure()
+        .with_middleware(|middleware, _| {
+            middleware.web(|web| {
+                web.prepend(profile_language);
+            });
+        })
+        .with_localization_config(|localization| localization.translations_once = true)
+        .create()
+}
+
+#[middleware]
+async fn profile_language(request: Request, next: Next) -> laravel::Result<Response> {
+    let Some(scope) = Scope::current() else {
+        return Ok(next.run(request).await);
+    };
+    let german = Locale::parse("de").unwrap();
+
+    Ok(scope.with_locale(german).run(next.run(request)).await)
 }
 
 fn visit(app: &Application, language: &str, has: Option<&str>) -> laravel::testing::TestRequest {
@@ -128,4 +151,22 @@ async fn once_a_client_with_other_texts_gets_the_current_ones(app: Application) 
         .json();
 
     assert_eq!(page["props"]["translations"]["messages"]["title"], "Contact");
+}
+
+#[laravel::test(app = once_with_a_profile_language)]
+async fn once_holds_in_the_language_the_application_chooses(app: Application) {
+    let first = visit(&app, "en", None)
+        .await
+        .assert_ok()
+        .assert_header("content-language", "de")
+        .json();
+    assert_eq!(first["props"]["translations"]["messages"]["title"], "Kontakt");
+    let key = once_key(&first);
+    assert!(key.starts_with("translations.de."), "{key}");
+
+    let second = visit(&app, "en", Some(&key)).await.assert_ok().json();
+
+    assert!(second["props"].get("translations").is_none(), "{second}");
+    assert_eq!(second["props"]["locale"], "de");
+    assert_eq!(second["props"]["locales"], serde_json::json!(["en", "de"]));
 }

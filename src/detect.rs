@@ -8,7 +8,7 @@ use laravel::http::{Middleware, Next, Request, Response};
 use crate::config::{LocalizationConfig, Source};
 use crate::locale::Locale;
 use crate::negotiate::negotiate;
-use crate::scope::Scope;
+use crate::scope::{Scope, noting_switches};
 use crate::translator::Translator;
 
 /// How a request's locale was chosen.
@@ -180,7 +180,8 @@ pub fn remember_locale(locale: &Locale) {
 /// It detects the locale with a [`Detector`], runs the rest of the request inside a [`Scope`] (so
 /// [`trans`](crate::trans) and [`locale`](crate::locale) work), and adds to the response:
 ///
-/// - `Content-Language: <locale>`;
+/// - `Content-Language: <locale>`, or the locale a middleware of the application switched to with
+///   [`Scope::with_locale`];
 /// - `Vary: Accept-Language`, when the browser's header can decide the locale, so a cache doesn't
 ///   serve one language to everyone;
 /// - the cookie that keeps a locale, when the request chose one with [`remember_locale`] and its answer is no error.
@@ -212,15 +213,17 @@ impl Middleware for DetectLocale {
     async fn handle(&self, request: Request, next: Next) -> laravel::Result<Response> {
         let detected = self.detector.detect(&request);
         let current_cookie = request.cookie(&self.cookie);
-        let tag = detected.locale.tag();
 
         let scope = Scope::new(self.translator.clone(), detected.locale.clone())
             .with_supported(Arc::clone(&self.detector.supported))
             .sending_translations_once(self.translations_once);
         let chosen = Arc::new(Mutex::new(None));
-        let mut response = CHOSEN.scope(Arc::clone(&chosen), scope.run(next.run(request))).await;
+        let (mut response, switched_to) =
+            noting_switches(CHOSEN.scope(Arc::clone(&chosen), scope.run(next.run(request)))).await;
 
-        // A handler that set its own `Content-Language` knows better.
+        // The locale the page is in: the one the application switched to, if it did. A handler that set its own
+        // `Content-Language` knows better still.
+        let tag = switched_to.unwrap_or(detected.locale).tag();
         if !response.headers().contains_key("content-language")
             && let Ok(value) = laravel::http::HeaderValue::from_str(&tag)
         {
