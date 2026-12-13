@@ -2,7 +2,7 @@
 //!
 //! The framework words its validation messages in English and keeps no rule names with them once an
 //! error is built, so there is nothing to look a translation up by. This module works backwards:
-//! it knows the English template of every built-in rule, recognises which one produced a message,
+//! it knows the English template of every built-in rule, recognizes which one produced a message,
 //! takes the values out of it, and writes the message again from a translated template.
 //!
 //! A message that doesn't match a known template, such as one your application wrote, is left alone.
@@ -12,19 +12,17 @@ use std::sync::{Arc, LazyLock};
 
 use laravel::validation::InvalidInput;
 
+use crate::catalog::ENGLISH_VALIDATION;
 use crate::locale::Locale;
-use crate::params::{Params, substitute};
+use crate::params::{Params, Part, parts, substitute};
 use crate::translator::Translator;
-
-/// The English templates of the framework's rules.
-const ENGLISH: &str = include_str!("../resources/lang/en/validation.json");
 
 /// The matchers of the bundled templates, in the order of their rule names, so the first of two that
 /// fit a message equally well is always the same one. The file is compiled in, and
-/// `every_english_template_is_recognised_as_itself` reads it, so it can't fail to parse.
+/// `every_english_template_is_recognized_as_itself` reads it, so it can't fail to parse.
 static BUNDLED: LazyLock<Vec<Matcher>> = LazyLock::new(|| {
     let templates: std::collections::BTreeMap<String, serde_json::Value> =
-        serde_json::from_str(ENGLISH).unwrap_or_default();
+        serde_json::from_str(ENGLISH_VALIDATION).unwrap_or_default();
 
     templates
         .iter()
@@ -86,29 +84,13 @@ impl Matcher {
             keys.extend(aliases.iter().map(|alias| (*alias).to_owned()));
         }
 
-        let mut pieces = Vec::new();
-        let mut literal = String::new();
-        let mut rest = template;
-        while let Some(colon) = rest.find(':') {
-            literal.push_str(&rest[..colon]);
-            rest = &rest[colon + 1..];
-            let end = rest
-                .find(|c: char| !c.is_ascii_alphanumeric() && c != '_')
-                .unwrap_or(rest.len());
-            if end == 0 {
-                literal.push(':');
-                continue;
-            }
-            if !literal.is_empty() {
-                pieces.push(Piece::Literal(std::mem::take(&mut literal)));
-            }
-            pieces.push(Piece::Hole(rest[..end].to_owned()));
-            rest = &rest[end..];
-        }
-        literal.push_str(rest);
-        if !literal.is_empty() {
-            pieces.push(Piece::Literal(literal));
-        }
+        let pieces: Vec<Piece> = parts(template)
+            .into_iter()
+            .map(|part| match part {
+                Part::Text(text) => Piece::Literal(text.to_owned()),
+                Part::Placeholder(name) => Piece::Hole(name.to_owned()),
+            })
+            .collect();
 
         let specificity = pieces
             .iter()
@@ -240,7 +222,7 @@ impl ValidationTranslator {
         Self::with_templates(translator, std::iter::empty::<(&str, &str)>())
     }
 
-    /// Like [`new`](Self::new), and also recognises the English messages of your own rules.
+    /// Like [`new`](Self::new), and also recognizes the English messages of your own rules.
     ///
     /// Each template is a rule name and its English text, with `:placeholders`. The rule's
     /// translations then go under `validation.<name>` in your language files.
@@ -267,7 +249,7 @@ impl ValidationTranslator {
     /// The field's own name is tried first as the `:attribute`, written as its path or as the framework
     /// words it (`first_name` as `first name`), so a name that happens to contain a template's fixed
     /// text can't be mistaken for it. Only a message that doesn't fit that way is searched for freely.
-    fn recognise<'a>(&'a self, message: &str, field: &str) -> Option<(&'a Matcher, Vec<(String, String)>)> {
+    fn recognize<'a>(&'a self, message: &str, field: &str) -> Option<(&'a Matcher, Vec<(String, String)>)> {
         if message.len() > MAX_MESSAGE_LENGTH {
             return None;
         }
@@ -305,7 +287,7 @@ impl ValidationTranslator {
     /// translation reads the same.
     #[must_use]
     pub fn translate_message(&self, field: &str, message: &str, locale: &Locale) -> Option<String> {
-        let (matcher, captured) = self.recognise(message, field)?;
+        let (matcher, captured) = self.recognize(message, field)?;
         let (_, template) = self.translator.find_text(locale, &prefixed(&matcher.keys))?;
 
         let mut params = Params::new();
@@ -341,7 +323,7 @@ impl ValidationTranslator {
             .unwrap_or_else(|| written.to_owned())
     }
 
-    /// Translates every recognised message of an [`InvalidInput`], keeping its order and its form
+    /// Translates every recognized message of an [`InvalidInput`], keeping its order and its form
     /// name. Returns `None` when nothing changed.
     #[must_use]
     pub fn translate(&self, errors: &InvalidInput, locale: &Locale) -> Option<InvalidInput> {
@@ -425,7 +407,7 @@ mod tests {
     use super::*;
 
     fn english() -> Map<String, Value> {
-        serde_json::from_str(ENGLISH).unwrap()
+        serde_json::from_str(ENGLISH_VALIDATION).unwrap()
     }
 
     fn translator() -> ValidationTranslator {
@@ -455,10 +437,10 @@ mod tests {
         (message, values)
     }
 
-    /// The property that matters most: every template is recognised as itself, with its values.
+    /// The property that matters most: every template is recognized as itself, with its values.
     /// If a template could be mistaken for another, a message would be translated wrongly.
     #[test]
-    fn every_english_template_is_recognised_as_itself() {
+    fn every_english_template_is_recognized_as_itself() {
         let validation = translator();
         let templates = english();
         assert!(templates.len() > 100, "the bundled file lost templates");
@@ -466,8 +448,8 @@ mod tests {
         for (key, template) in templates.iter().filter_map(|(key, value)| Some((key, value.as_str()?))) {
             let (message, values) = fill(template);
             let (matcher, captured) = validation
-                .recognise(&message, "")
-                .unwrap_or_else(|| panic!("`{key}` is not recognised: {message}"));
+                .recognize(&message, "")
+                .unwrap_or_else(|| panic!("`{key}` is not recognized: {message}"));
 
             // Templates that share a text share a matcher, which is the first of them.
             assert_eq!(
@@ -483,7 +465,7 @@ mod tests {
         let validation = translator();
         let key = |message: &str| {
             validation
-                .recognise(message, "")
+                .recognize(message, "")
                 .map(|(matcher, _)| matcher.keys[0].clone())
         };
 

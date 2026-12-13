@@ -3,7 +3,7 @@ use std::fmt::Display;
 /// The values that fill a translation's placeholders.
 ///
 /// A placeholder is a colon and a name, such as `:name`. For a value named `name`, `:name` is the
-/// value as given, `:Name` is the value with its first letter capitalised, and `:NAME` is the value
+/// value as given, `:Name` is the value with its first letter capitalized, and `:NAME` is the value
 /// in capitals, as in Laravel.
 ///
 /// ```
@@ -113,36 +113,62 @@ pub(crate) fn substitute(template: &str, params: &Params) -> String {
         if first.is_uppercase()
             && characters.as_str() == &lowered[first.to_lowercase().map(char::len_utf8).sum::<usize>()..]
         {
-            return value(&lowered).map(capitalise);
+            return value(&lowered).map(capitalize);
         }
 
         None
     };
 
     let mut output = String::with_capacity(template.len());
-    let mut rest = template;
-    while let Some(colon) = rest.find(':') {
-        output.push_str(&rest[..colon]);
-        rest = &rest[colon + 1..];
-
-        let end = rest
-            .find(|c: char| !c.is_ascii_alphanumeric() && c != '_')
-            .unwrap_or(rest.len());
-        let name = &rest[..end];
-        if let Some(value) = (!name.is_empty()).then(|| lookup(name)).flatten() {
-            output.push_str(&value);
-        } else {
-            output.push(':');
-            output.push_str(name);
+    for part in parts(template) {
+        match part {
+            Part::Text(text) => output.push_str(text),
+            Part::Placeholder(name) => {
+                let value = lookup(name).unwrap_or_else(|| format!(":{name}"));
+                output.push_str(&value);
+            }
         }
-        rest = &rest[end..];
     }
-    output.push_str(rest);
 
     output
 }
 
-pub(crate) fn capitalise(text: &str) -> String {
+/// A piece of a template: fixed text, or the name of a placeholder without its colon.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Part<'a> {
+    Text(&'a str),
+    Placeholder(&'a str),
+}
+
+/// The pieces of `template`, in order. A placeholder's name is ASCII letters, digits and underscores; a colon without
+/// one, as in `a : b`, is text.
+pub(crate) fn parts(template: &str) -> Vec<Part<'_>> {
+    let mut parts = Vec::new();
+    let mut text_from = 0;
+    let mut search_from = 0;
+    while let Some(offset) = template[search_from..].find(':') {
+        let name_from = search_from + offset + 1;
+        let name_to = template[name_from..]
+            .find(|c: char| !c.is_ascii_alphanumeric() && c != '_')
+            .map_or(template.len(), |length| name_from + length);
+        search_from = name_to;
+        if name_to == name_from {
+            continue;
+        }
+        if text_from < name_from - 1 {
+            parts.push(Part::Text(&template[text_from..name_from - 1]));
+        }
+        parts.push(Part::Placeholder(&template[name_from..name_to]));
+        text_from = name_to;
+    }
+    if text_from < template.len() {
+        parts.push(Part::Text(&template[text_from..]));
+    }
+
+    parts
+}
+
+pub(crate) fn capitalize(text: &str) -> String {
     let mut characters = text.chars();
     characters.next().map_or_else(String::new, |first| {
         first.to_uppercase().collect::<String>() + characters.as_str()
@@ -167,7 +193,7 @@ mod tests {
     }
 
     #[test]
-    fn supports_capitalised_and_uppercase_forms() {
+    fn supports_capitalized_and_uppercase_forms() {
         let params = [("name", "ada lovelace")];
         assert_eq!(fill(":name", &params), "ada lovelace");
         assert_eq!(fill(":Name", &params), "Ada lovelace");

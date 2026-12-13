@@ -12,9 +12,11 @@ use crate::scope::Scope;
 ///
 /// Call it from your `HandleInertiaRequests` middleware, which runs inside the locale middleware:
 ///
-/// ```ignore
+/// ```
+/// # use laravel::http::Request;
 /// use laravel::inertia::{self, Props};
 ///
+/// # struct HandleInertiaRequests;
 /// impl inertia::Middleware for HandleInertiaRequests {
 ///     async fn share(&self, _request: &Request) -> laravel::Result<Props> {
 ///         Ok(laravel_rust_localization::inertia::shared(&["messages", "nav"]))

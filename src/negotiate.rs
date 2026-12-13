@@ -54,38 +54,13 @@ pub fn negotiate(header: &str, supported: &[Locale]) -> Option<Locale> {
         .split(',')
         .take(MAX_ENTRIES)
     {
-        let mut parts = entry.split(';');
-        let tag = parts.next().unwrap_or_default().trim();
-        if tag.is_empty() {
-            continue;
-        }
-        let quality = parts
-            .find_map(|parameter| {
-                parameter
-                    .trim()
-                    .strip_prefix("q=")
-                    .or_else(|| parameter.trim().strip_prefix("Q="))
-            })
-            .map_or(Some(1.0), |value| {
-                value.trim().parse::<f32>().ok().filter(|q| q.is_finite())
-            })
-            .map(|q| q.clamp(0.0, 1.0));
-        let Some(quality) = quality else { continue };
-
-        let range = if tag == "*" {
-            Range::Any
-        } else if let Ok(locale) = Locale::parse(tag) {
-            Range::Locale(locale)
-        } else {
+        let Some((range, quality)) = parse_entry(entry) else {
             continue;
         };
-
-        if quality == 0.0 {
-            if let Range::Locale(locale) = range {
-                excluded.push(locale);
-            }
-        } else {
+        if quality > 0.0 {
             ranges.push((range, quality));
+        } else if let Range::Locale(locale) = range {
+            excluded.push(locale);
         }
     }
 
@@ -115,6 +90,34 @@ pub fn negotiate(header: &str, supported: &[Locale]) -> Option<Locale> {
     }
 
     None
+}
+
+/// One entry of the header, such as `fr-CA;q=0.9`: what it asks for and its quality, from 0 to 1. A malformed entry is
+/// `None`.
+fn parse_entry(entry: &str) -> Option<(Range, f32)> {
+    let mut parts = entry.split(';');
+    let tag = parts.next().unwrap_or_default().trim();
+    if tag.is_empty() {
+        return None;
+    }
+    let quality = parts
+        .find_map(|parameter| {
+            parameter
+                .trim()
+                .strip_prefix("q=")
+                .or_else(|| parameter.trim().strip_prefix("Q="))
+        })
+        .map_or(Some(1.0), |value| {
+            value.trim().parse::<f32>().ok().filter(|q| q.is_finite())
+        })?
+        .clamp(0.0, 1.0);
+    let range = if tag == "*" {
+        Range::Any
+    } else {
+        Range::Locale(Locale::parse(tag).ok()?)
+    };
+
+    Some((range, quality))
 }
 
 /// Whether a `q=0` entry rules a candidate out. `fr;q=0` rules out every French locale, and

@@ -58,9 +58,13 @@ pub struct Catalog {
     layers: Vec<Layer>,
 }
 
-/// The translations that ship with this package: validation messages in English and German.
+/// The framework's validation messages in English, which the validation translator also reads its templates from.
+pub(crate) const ENGLISH_VALIDATION: &str = include_str!("../resources/lang/en/validation.json");
+
+/// The translations that ship with this package: validation messages in English and German. They are compiled in,
+/// and this crate's tests load them, so reading them can't fail.
 const BUNDLED: &[(&str, &str)] = &[
-    ("en", include_str!("../resources/lang/en/validation.json")),
+    ("en", ENGLISH_VALIDATION),
     ("de", include_str!("../resources/lang/de/validation.json")),
 ];
 
@@ -111,12 +115,7 @@ impl Catalog {
             if entry_path.is_dir() {
                 // lang/en/messages.json: the `messages` group of `en`.
                 let Some(locale) = locale_named(&name) else { continue };
-                for file in sorted_entries(&entry_path)? {
-                    let file_path = file.path();
-                    if let Some(group) = json_stem(&file_path) {
-                        load_file(&mut layer, &locale, Some(&group), &file_path)?;
-                    }
-                }
+                load_groups(&mut layer, &locale, &entry_path)?;
             } else if let Some(stem) = json_stem(&entry_path) {
                 // lang/en.json: the keys of `en`, as they are.
                 let Some(locale) = locale_named(&stem) else { continue };
@@ -145,12 +144,7 @@ impl Catalog {
 
         let mut layer = Layer::new();
         for (locale, folder) in set_folders(path, set)? {
-            for file in sorted_entries(&folder)? {
-                let file_path = file.path();
-                if let Some(group) = json_stem(&file_path) {
-                    load_file(&mut layer, &locale, Some(&group), &file_path)?;
-                }
-            }
+            load_groups(&mut layer, &locale, &folder)?;
         }
         self.layers.push(layer);
 
@@ -289,6 +283,18 @@ fn json_stem(path: &Path) -> Option<String> {
     (path.is_file() && path.extension().is_some_and(|extension| extension == "json"))
         .then(|| path.file_stem().map(|stem| stem.to_string_lossy().into_owned()))
         .flatten()
+}
+
+/// Loads each `<group>.json` in `folder` as the group of that name, in the order of their names.
+fn load_groups(layer: &mut Layer, locale: &Locale, folder: &Path) -> Result<()> {
+    for file in sorted_entries(folder)? {
+        let path = file.path();
+        if let Some(group) = json_stem(&path) {
+            load_file(layer, locale, Some(&group), &path)?;
+        }
+    }
+
+    Ok(())
 }
 
 fn load_file(layer: &mut Layer, locale: &Locale, group: Option<&str>, path: &Path) -> Result<()> {

@@ -1,7 +1,7 @@
-//! The bundled templates are the framework's English messages, word for word: the package recognises a
+//! The bundled templates are the framework's English messages, word for word: the package recognizes a
 //! message by its wording. A framework release that rewords one would leave it untranslated without a
 //! word, so this test makes the framework produce every message it can and checks that each is
-//! recognised.
+//! recognized.
 
 #![recursion_limit = "512"]
 
@@ -275,7 +275,7 @@ fn breaking_input() -> serde_json::Value {
 }
 
 #[laravel::test]
-async fn every_message_the_framework_writes_is_recognised() {
+async fn every_message_the_framework_writes_is_recognized() {
     let app = Application::configure()
         .for_testing(env!("CARGO_MANIFEST_DIR"))
         .with_routing(|routing, _| {
@@ -296,7 +296,7 @@ async fn every_message_the_framework_writes_is_recognised() {
 
     let validation = ValidationTranslator::new(Translator::builder().bundled().unwrap().build());
     let german = Locale::parse("de").unwrap();
-    let unrecognised: Vec<String> = errors
+    let unrecognized: Vec<String> = errors
         .iter()
         .flat_map(|(field, messages)| {
             messages
@@ -308,7 +308,7 @@ async fn every_message_the_framework_writes_is_recognised() {
                 .map(move |message| format!("{field}: {message}"))
         })
         .collect();
-    assert_eq!(unrecognised, Vec::<String>::new(), "messages the package doesn't know");
+    assert_eq!(unrecognized, Vec::<String>::new(), "messages the package doesn't know");
 
     let bundled: serde_json::Map<String, serde_json::Value> =
         serde_json::from_str(include_str!("../resources/lang/en/validation.json")).unwrap();

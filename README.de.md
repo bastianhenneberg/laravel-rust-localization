@@ -6,7 +6,7 @@ Jeder Ordner unter `lang/` mit Übersetzungsdateien ist eine Sprache, die deine 
 
 Dies ist ein Community-Paket. Es wird nicht von Laravel gemacht, gepflegt oder empfohlen. English: [README.md](README.md).
 
-**Frühe Version.** Dieses Paket ist jung, seine API kann sich bis 1.0 noch ändern. Die Versionen folgen semver: Eine Änderung, die bestehenden Code bricht, kommt mit einer neuen Minor-Version (0.x) und einem Eintrag in CHANGELOG.md. Es ist bereits in einer echten Anwendung im Einsatz. Sicherheitslücken bitte vertraulich melden, wie in [SECURITY.md](https://github.com/bastianhenneberg/laravel-rust-localization/blob/main/SECURITY.md) beschrieben.
+**Frühe Version.** Dieses Paket ist jung, seine API kann sich bis 1.0 noch ändern. Die Versionen folgen semver: Eine Änderung, die bestehenden Code bricht, kommt mit einer neuen Minor-Version (0.x), einem Eintrag in CHANGELOG.md und den Schritten dazu in [UPGRADE.de.md](https://github.com/bastianhenneberg/laravel-rust-localization/blob/main/UPGRADE.de.md). Es ist bereits in einer echten Anwendung im Einsatz. Sicherheitslücken bitte vertraulich melden, wie in [SECURITY.md](https://github.com/bastianhenneberg/laravel-rust-localization/blob/main/SECURITY.md) beschrieben.
 
 ```rust
 use laravel_rust_localization::{Catalog, Locale, Translator};
@@ -252,11 +252,29 @@ Die Middleware `DetectLocale` läuft bei jeder Anfrage. Sie fragt diese Quellen 
 
 | Quelle | Beispiel | Hinweise |
 | --- | --- | --- |
-| Query-Parameter | `?lang=de` | Abgeglichen wie `Accept-Language`, `?lang=de-AT` findet also `de`. |
-| Cookie | `locale=de` | Die gemerkte Wahl. |
+| Query-Parameter | `?lang=de` | Nur für diese Anfrage. Abgeglichen wie `Accept-Language`, `?lang=de-AT` findet also `de`. |
+| Cookie | `locale=de` | Die Wahl des Besuchers, gemerkt mit `remember_locale`. |
 | `Accept-Language` | `de-AT,de;q=0.9,en;q=0.8` | Die Einstellungen des Browsers. |
 
-Passt keine, gilt die Standardsprache. Die Antwort bekommt `Content-Language` (außer ein Handler setzt einen eigenen) und `Vary: Accept-Language` und `Vary: Cookie` für die Quellen, die entscheiden können, damit ein Cache nicht einem Besucher die Sprache eines anderen liefert. Hat der Query-Parameter die Sprache gewählt, merkt ein Cookie sie für den nächsten Besuch, aber nur nach einer erfolgreichen Seite (abschalten mit `remember = false`).
+Passt keine, gilt die Standardsprache. Die Antwort bekommt `Content-Language` (außer ein Handler setzt einen eigenen) und `Vary: Accept-Language` und `Vary: Cookie` für die Quellen, die entscheiden können, damit ein Cache nicht einem Besucher die Sprache eines anderen liefert.
+
+### Die Wahl eines Besuchers merken
+
+Eine Sprache im Query-Parameter gilt nur für ihre eigene Anfrage: Ein Link von anderswo kann die Sprache eines Besuchers nicht dauerhaft ändern. Wo ein Besucher eine Sprache wählt, etwa in einem Sprachmenü, merkt `remember_locale` sie für seinen Browser. Die Middleware antwortet mit dem Cookie, aber nur, wenn die Seite gelungen ist:
+
+```rust,ignore
+use laravel_rust_localization::{Locale, remember_locale};
+
+async fn update(Valid(chosen): Valid<ChosenLanguage>) -> laravel::Result<Redirect> {
+    if let Ok(locale) = Locale::parse(&chosen.locale) {
+        remember_locale(&locale);
+    }
+
+    Ok(Redirect::back())
+}
+```
+
+Die Middleware setzt das Cookie selbst, außerhalb der `web`-Gruppe, die ein Cookie aus dem Handler verschlüsseln würde; die Middleware liest es, bevor die Gruppe die Cookies der Anfrage entschlüsselt.
 
 ### Welche Sprachen unterstützt sind
 
@@ -415,7 +433,6 @@ use laravel_rust_localization::{LocalizationExt, Source};
 Application::configure()
     .with_localization_config(|localization| {
         localization.sources = vec![Source::Cookie, Source::AcceptLanguage]; // kein ?lang=
-        localization.remember = false;
     })
 ```
 
@@ -427,8 +444,7 @@ Application::configure()
 | `lang_path` | `LANG_PATH` | `lang` | Das Übersetzungsverzeichnis, relativ zum Projekt. |
 | `sources` | keine | Query, Cookie, Header | Wo die Sprache einer Anfrage gesucht wird, der Reihe nach. |
 | `query_parameter` | keine | `lang` | Der Query-Parameter, der eine Sprache nennt. |
-| `cookie` | keine | `locale` | Das Cookie, das sie sich merkt. |
-| `remember` | keine | `true` | Setzt das Cookie, wenn der Query-Parameter die Sprache gewählt hat. |
+| `cookie` | keine | `locale` | Das Cookie, das die mit `remember_locale` gewählte Sprache hält. |
 | `bundled_validation` | keine | `true` | Lädt die mitgelieferten Validierungsmeldungen. |
 | `translate_validation` | keine | `true` | Übersetzt die Validierungsmeldungen des Frameworks. |
 | `sets` | keine | keiner | Die [Textsätze](#textsätze), die dazu geladen werden; einen fügt `include` hinzu. |

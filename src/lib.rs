@@ -1,12 +1,5 @@
 #![doc = include_str!("../README.md")]
 #![cfg_attr(docsrs, feature(doc_cfg))]
-#![warn(
-    missing_docs,
-    missing_debug_implementations,
-    clippy::clone_on_ref_ptr,
-    clippy::missing_errors_doc,
-    clippy::must_use_candidate
-)]
 
 mod catalog;
 mod config;
@@ -28,7 +21,7 @@ mod view;
 
 pub use catalog::Catalog;
 pub use config::{LocalizationConfig, Source};
-pub use detect::{DetectLocale, Detected, Detector};
+pub use detect::{DetectLocale, Detected, Detector, remember_locale};
 pub use error::{LocalizationError, Result};
 pub use locale::Locale;
 pub use negotiate::negotiate;

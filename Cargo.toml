@@ -1,6 +1,6 @@
 [package]
 name = "laravel-rust-localization"
-version = "0.4.0"
+version = "0.5.0"
 edition = "2024"
 rust-version = "1.99"
 description = "Translations, locale detection and translated validation messages for Laravel for Rust applications."
@@ -22,7 +22,7 @@ inertia = ["laravel-rust/inertia"]
 minijinja = ["laravel-rust/minijinja"]
 
 [dependencies]
-# ICU4X's locales (Unicode-3.0), maintained by the Unicode Consortium: parses and normalises BCP 47 language tags
+# ICU4X's locales (Unicode-3.0), maintained by the Unicode Consortium: parses and normalizes BCP 47 language tags
 # (`de-de` is `de-DE`) as `Accept-Language` sends them; the framework has no language tags.
 icu_locale = "2"
 # ICU4X's plural rules (Unicode-3.0), from the same project: which CLDR plural form (`one`, `few`, `many`, ...) a
@@ -64,6 +64,7 @@ unsafe_code = "forbid"
 rust_2018_idioms = { level = "warn", priority = -1 }
 ambiguous_negative_literals = "warn"
 missing_debug_implementations = "warn"
+missing_docs = "warn"
 redundant_imports = "warn"
 redundant_lifetimes = "warn"
 trivial_numeric_casts = "warn"

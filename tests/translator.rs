@@ -40,7 +40,7 @@ fn loads_files_and_groups_from_a_directory() {
 }
 
 #[test]
-fn placeholders_support_capitalised_and_uppercase_forms() {
+fn placeholders_support_capitalized_and_uppercase_forms() {
     let translator = fixtures();
     let en = locale("en");
 

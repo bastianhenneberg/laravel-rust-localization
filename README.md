@@ -6,7 +6,7 @@ Translations, locale detection and translated validation messages for [Laravel f
 
 This is a community package. It is not made, maintained or endorsed by Laravel. Deutsch: [README.de.md](https://github.com/bastianhenneberg/laravel-rust-localization/blob/main/README.de.md).
 
-**Early release.** This package is young, and its API may still change before 1.0. Versions follow semver: a change that breaks your code comes with a new minor version (0.x) and a note in CHANGELOG.md. It is already in use in a real application. Report vulnerabilities privately as described in [SECURITY.md](https://github.com/bastianhenneberg/laravel-rust-localization/blob/main/SECURITY.md).
+**Early release.** This package is young, and its API may still change before 1.0. Versions follow semver: a change that breaks your code comes with a new minor version (0.x), a note in CHANGELOG.md and the steps to take in [UPGRADE.md](https://github.com/bastianhenneberg/laravel-rust-localization/blob/main/UPGRADE.md). It is already in use in a real application. Report vulnerabilities privately as described in [SECURITY.md](https://github.com/bastianhenneberg/laravel-rust-localization/blob/main/SECURITY.md).
 
 ```rust
 use laravel_rust_localization::{Catalog, Locale, Translator};
@@ -140,7 +140,7 @@ Application::configure()
     })
 ```
 
-A build without the feature has none of the set's texts, so a test of your translations sees no text that only the left-out part uses. A set's text replaces the same key of the files loaded before it. A set that no locale has, such as a misspelt one, or a name that isn't a plain folder name, stops the application at startup. A set that only some locales have is no problem at startup: in the others its keys are missing like any other, so they show the fallback locale's text, or the bare key where that lacks it too. A locale counts as offered once it has texts, a set's included: a folder `lang/fr/` with only `lang/fr/notes/` makes French a language to choose as soon as `notes` is included, with little else translated.
+A build without the feature has none of the set's texts, so a test of your translations sees no text that only the left-out part uses. A set's text replaces the same key of the files loaded before it. A set that no locale has, such as a misspelled one, or a name that isn't a plain folder name, stops the application at startup. A set that only some locales have is no problem at startup: in the others its keys are missing like any other, so they show the fallback locale's text, or the bare key where that lacks it too. A locale counts as offered once it has texts, a set's included: a folder `lang/fr/` with only `lang/fr/notes/` makes French a language to choose as soon as `notes` is included, with little else translated.
 
 ### Placeholders
 
@@ -149,7 +149,7 @@ A placeholder is a colon and a name. For a value named `name`:
 | Written | Becomes |
 | --- | --- |
 | `:name` | the value as given: `ada lovelace` |
-| `:Name` | the first letter capitalised: `Ada lovelace` |
+| `:Name` | the first letter capitalized: `Ada lovelace` |
 | `:NAME` | in capitals: `ADA LOVELACE` |
 
 A placeholder with no value stays as written, so `Time: 10:30` is untouched. The template is read once, so a value that happens to contain `:something` is never expanded again.
@@ -252,11 +252,29 @@ The `DetectLocale` middleware runs for every request. It tries these sources in 
 
 | Source | Example | Notes |
 | --- | --- | --- |
-| Query parameter | `?lang=de` | Matched like `Accept-Language`, so `?lang=de-AT` finds `de`. |
-| Cookie | `locale=de` | The remembered choice. |
+| Query parameter | `?lang=de` | For this request alone. Matched like `Accept-Language`, so `?lang=de-AT` finds `de`. |
+| Cookie | `locale=de` | The visitor's choice, kept by `remember_locale`. |
 | `Accept-Language` | `de-AT,de;q=0.9,en;q=0.8` | The browser's preferences. |
 
-When none match, the default locale is used. The response gets `Content-Language` (unless a handler set its own), and `Vary: Accept-Language` and `Vary: Cookie` for the sources that can decide, so a cache doesn't serve one visitor's language to another. When the query parameter chose the locale, a cookie remembers it for the next visit, but only after a page that succeeded (turn this off with `remember = false`).
+When none match, the default locale is used. The response gets `Content-Language` (unless a handler set its own), and `Vary: Accept-Language` and `Vary: Cookie` for the sources that can decide, so a cache doesn't serve one visitor's language to another.
+
+### Keeping a visitor's choice
+
+A locale in the query parameter counts for its own request alone: a link from elsewhere can't change a visitor's language for good. Where a visitor chooses a language, such as in a language menu, `remember_locale` keeps it for their browser. The middleware answers with the cookie, but only when the page succeeded:
+
+```rust,ignore
+use laravel_rust_localization::{Locale, remember_locale};
+
+async fn update(Valid(chosen): Valid<ChosenLanguage>) -> laravel::Result<Redirect> {
+    if let Ok(locale) = Locale::parse(&chosen.locale) {
+        remember_locale(&locale);
+    }
+
+    Ok(Redirect::back())
+}
+```
+
+The middleware sets the cookie itself, outside the `web` group, which would encrypt a cookie the handler set; the middleware reads it before the group decrypts the request's cookies.
 
 ### Which locales are supported
 
@@ -332,7 +350,7 @@ English and German are **bundled** for all of the framework's rules. Override an
 
 ### How it works, and what it doesn't touch
 
-The framework keeps no rule names once an error is built, so there is nothing to look a translation up by. This package knows the English template of every built-in rule, recognises which one produced a message, takes the values out of it, and writes it again from the translated template. So:
+The framework keeps no rule names once an error is built, so there is nothing to look a translation up by. This package knows the English template of every built-in rule, recognizes which one produced a message, takes the values out of it, and writes it again from the translated template. So:
 
 - **A message your application wrote is left alone.** Only text that matches a known template is translated.
 - **The summary line is translated too.** The top-level `message` of a JSON response is the first error and how many follow, as the framework writes it in English: `Das Feld name ist erforderlich. (und 1 weiterer Fehler)`. Its wording is under `validation.summary`, so you can change it per language; `ValidationTranslator::summary` builds it for responses of your own.
@@ -415,7 +433,6 @@ use laravel_rust_localization::{LocalizationExt, Source};
 Application::configure()
     .with_localization_config(|localization| {
         localization.sources = vec![Source::Cookie, Source::AcceptLanguage]; // no ?lang=
-        localization.remember = false;
     })
 ```
 
@@ -427,8 +444,7 @@ Application::configure()
 | `lang_path` | `LANG_PATH` | `lang` | The translation directory, relative to the project. |
 | `sources` | none | query, cookie, header | Where to look for a request's locale, in order. |
 | `query_parameter` | none | `lang` | The query parameter that names a locale. |
-| `cookie` | none | `locale` | The cookie that remembers one. |
-| `remember` | none | `true` | Set the cookie when the query parameter chose the locale. |
+| `cookie` | none | `locale` | The cookie that keeps the locale `remember_locale` chose. |
 | `bundled_validation` | none | `true` | Load the validation messages that ship with the package. |
 | `translate_validation` | none | `true` | Translate the framework's validation messages. |
 | `sets` | none | none | The [text sets](#text-sets) to load as well; add one with `include`. |
@@ -449,7 +465,7 @@ Translating never fails: a missing key returns the key. Errors come from the edg
 
 - **No date or currency formatting.** Only `:count` is written as the language writes numbers; other placeholders take what they are given. Plural messages are cardinal ("3 roles"); ordinals ("3rd") and ranges ("1–3 roles") are not supported.
 - **No translated routes.** The locale comes from the query, a cookie or the browser, never from the URL path.
-- **Validation translation depends on the framework's wording.** It recognises the English messages of `laravel-rust` 0.3. A newer framework that rewords a message needs a matching update here. The package's tests make the framework write every message it can and fail when one isn't recognised, so a rewording shows up before a release, not in your application. Only the rules that need a database, a signed-in user or an uploaded file (`unique`, `current_password`, `file`, `image`, `mimes`, `extensions`, `min_kilobytes`, `max_kilobytes`) are compared with their wording alone.
+- **Validation translation depends on the framework's wording.** It recognizes the English messages of `laravel-rust` 0.3. A newer framework that rewords a message needs a matching update here. The package's tests make the framework write every message it can and fail when one isn't recognized, so a rewording shows up before a release, not in your application. Only the rules that need a database, a signed-in user or an uploaded file (`unique`, `current_password`, `file`, `image`, `mimes`, `extensions`, `min_kilobytes`, `max_kilobytes`) are compared with their wording alone.
 
 ## Developing
 

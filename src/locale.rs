@@ -11,7 +11,7 @@ const MAX_TAG_LENGTH: usize = 64;
 
 /// A language, with an optional script and region, such as `en`, `pt-BR`, or `zh-Hant-TW`.
 ///
-/// Locales are written as [BCP 47](https://www.rfc-editor.org/info/bcp47) tags and normalised, so
+/// Locales are written as [BCP 47](https://www.rfc-editor.org/info/bcp47) tags and normalized, so
 /// `EN-us` becomes `en-US`. Laravel's `en_US` spelling and POSIX names such as `de_DE.UTF-8` are
 /// accepted too.
 ///
@@ -106,7 +106,7 @@ impl Locale {
         self.0.id.region.as_ref().map(icu_locale::subtags::Region::as_str)
     }
 
-    /// The normalised tag, such as `pt-BR`.
+    /// The normalized tag, such as `pt-BR`.
     #[must_use]
     pub fn tag(&self) -> String {
         self.0.to_string()
@@ -176,7 +176,7 @@ impl Locale {
     }
 
     /// The language, script, and region with the likely ones filled in, such as `zh-Hant-TW` for
-    /// `zh-TW`, so `zh-TW` and `zh-Hant` are recognised as the same writing system.
+    /// `zh-TW`, so `zh-TW` and `zh-Hant` are recognized as the same writing system.
     pub(crate) fn maximized(&self) -> icu_locale::LanguageIdentifier {
         let mut id = self.0.id.clone();
         icu_locale::LocaleExpander::new_common().maximize(&mut id);
@@ -184,7 +184,7 @@ impl Locale {
     }
 }
 
-/// Locales sort by their normalised tag, so they work as keys of a sorted map or set.
+/// Locales sort by their normalized tag, so they work as keys of a sorted map or set.
 impl Ord for Locale {
     fn cmp(&self, other: &Self) -> std::cmp::Ordering {
         self.tag().cmp(&other.tag())
@@ -247,7 +247,7 @@ mod tests {
     }
 
     #[test]
-    fn normalises_case_and_separators() {
+    fn normalizes_case_and_separators() {
         assert_eq!(tag("en"), "en");
         assert_eq!(tag("EN"), "en");
         assert_eq!(tag("en_US"), "en-US");
@@ -331,7 +331,7 @@ mod tests {
     }
 
     #[test]
-    fn locales_compare_by_their_normalised_form() {
+    fn locales_compare_by_their_normalized_form() {
         assert_eq!(Locale::parse("en_US").unwrap(), Locale::parse("EN-us").unwrap());
         assert_ne!(Locale::parse("en").unwrap(), Locale::parse("en-US").unwrap());
         assert_eq!(Locale::english(), Locale::parse("en").unwrap());

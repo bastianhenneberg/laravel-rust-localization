@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use laravel::config::{Config, Env};
 use laravel::container::{Container, Registrar};
 use laravel::foundation::{ApplicationBuilder, ServiceProvider};
-use laravel::http::{IntoResponse, Json, Redirect, Response, StatusCode};
+use laravel::http::{IntoResponse, Json, Redirect, Request, Response, StatusCode};
 use laravel::validation::InvalidInput;
 
 use crate::catalog::{Catalog, set_folders};
@@ -61,7 +61,7 @@ pub(crate) fn build(config: &LocalizationConfig, base_path: &Path) -> Result<Bui
 }
 
 /// What is wrong with an included text set: a name that isn't a plain folder name, which could
-/// reach outside the translation directory, or a set no locale has, such as a misspelt one.
+/// reach outside the translation directory, or a set no locale has, such as a misspelled one.
 fn set_problem(lang: &Path, set: &str) -> Result<Option<String>> {
     let plain = !set.is_empty() && !set.starts_with('.') && !set.contains(['/', '\\']);
     if !plain {
@@ -126,7 +126,7 @@ fn offered(config: &LocalizationConfig, translated: &BTreeSet<Locale>) -> (Vec<L
     (config.supported.clone(), problems)
 }
 
-/// Registers translations, locale detection, and localised validation messages.
+/// Registers translations, locale detection, and localized validation messages.
 ///
 /// It reads the `lang` directory, installs the [`DetectLocale`] middleware for every request,
 /// registers the [`Translator`] and [`Detector`] as services (take them as `Inject<Translator>`),
@@ -163,39 +163,10 @@ impl ServiceProvider for LocalizationServiceProvider {
         if config.translate_validation {
             let validation = ValidationTranslator::with_templates(translator.clone(), config.validation_templates);
             let detector = detector.clone();
-            // The same rendering the framework gives invalid input, with the messages translated: a
-            // JSON request gets its 422, and a browser form gets a redirect back with the errors and
-            // its input flashed. Anything else is left to the framework's own error page.
+            // The same rendering the framework gives invalid input, with the messages translated.
             app.errors()
                 .render::<InvalidInput, Response>(move |errors, request, status| {
-                    if status.is_server_error() {
-                        return None;
-                    }
-                    // The locale the rest of the request used. Detecting it again from the request this
-                    // renderer is given could differ: that request has already passed through the web
-                    // group, which drops the plain locale cookie.
-                    let locale = crate::current_locale().unwrap_or_else(|| detector.detect(request).locale);
-                    let translated = validation.translate(errors, &locale);
-
-                    if request.expects_json() {
-                        // The summary is the locale's even when no message was recognised.
-                        let errors = translated.as_ref().unwrap_or(errors);
-                        let body =
-                            serde_json::json!({ "message": validation.summary(errors, &locale), "errors": errors });
-
-                        return Some((status, Json(body)).into_response());
-                    }
-                    let translated = translated?;
-                    if status != StatusCode::UNPROCESSABLE_ENTITY || request.session().is_err() {
-                        return None;
-                    }
-
-                    Some(
-                        Redirect::back()
-                            .with_errors(&translated)
-                            .with_input(request)
-                            .into_response(),
-                    )
+                    translated_response(&validation, &detector, errors, request, status)
                 });
         }
 
@@ -220,6 +191,43 @@ impl ServiceProvider for LocalizationServiceProvider {
     }
 }
 
+/// The answer to invalid input with its messages translated: a JSON request gets its 422, and a browser form gets a
+/// redirect back with the errors and its input flashed. Anything else is left to the framework's own error page.
+fn translated_response(
+    validation: &ValidationTranslator,
+    detector: &Detector,
+    errors: &InvalidInput,
+    request: &Request,
+    status: StatusCode,
+) -> Option<Response> {
+    if status.is_server_error() {
+        return None;
+    }
+    // The locale the rest of the request used. Detecting it again from the request this renderer is given could
+    // differ: that request has already passed through the web group, which drops the plain locale cookie.
+    let locale = crate::current_locale().unwrap_or_else(|| detector.detect(request).locale);
+    let translated = validation.translate(errors, &locale);
+
+    if request.expects_json() {
+        // The summary is the locale's even when no message was recognized.
+        let errors = translated.as_ref().unwrap_or(errors);
+        let body = serde_json::json!({ "message": validation.summary(errors, &locale), "errors": errors });
+
+        return Some((status, Json(body)).into_response());
+    }
+    let translated = translated?;
+    if status != StatusCode::UNPROCESSABLE_ENTITY || request.session().is_err() {
+        return None;
+    }
+
+    Some(
+        Redirect::back()
+            .with_errors(&translated)
+            .with_input(request)
+            .into_response(),
+    )
+}
+
 /// Adds localization to an application.
 pub trait LocalizationExt: Sized {
     /// Registers [`LocalizationServiceProvider`] with the settings from the environment.
@@ -231,15 +239,15 @@ pub trait LocalizationExt: Sized {
     ///
     /// Use this *instead of* [`with_localization`](LocalizationExt::with_localization), not as well.
     ///
-    /// ```ignore
+    /// ```no_run
     /// use laravel_rust_localization::{LocalizationExt, Source};
     ///
+    /// # fn configure() -> laravel::foundation::ApplicationBuilder {
     /// laravel::Application::configure()
     ///     .with_localization_config(|localization| {
     ///         localization.sources = vec![Source::Cookie, Source::AcceptLanguage];
-    ///         localization.remember = false;
     ///     })
-    ///     .run()
+    /// # }
     /// ```
     #[must_use]
     fn with_localization_config(self, configure: impl FnOnce(&mut LocalizationConfig) + 'static) -> Self;

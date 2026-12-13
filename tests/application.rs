@@ -3,7 +3,7 @@
 use laravel::foundation::ApplicationBuilder;
 use laravel::prelude::*;
 use laravel::testing::prelude::*;
-use laravel_rust_localization::{Locale, LocalizationExt, PrefersLocale, in_locale_of, locale};
+use laravel_rust_localization::{Locale, LocalizationExt, PrefersLocale, in_locale_of, locale, remember_locale};
 
 #[laravel::input]
 #[validate(anyone)]
@@ -28,11 +28,29 @@ fn configure() -> ApplicationBuilder {
             routing.web(|route| {
                 route.get("/contact", async || "form");
                 route.post("/contact", store);
+                route.get("/", async || locale().tag());
+                route.post("/language/{tag}", choose_language);
+                route.post("/language/{tag}/then-fail", choose_language_then_fail);
                 route.get("/for-a-german-reader", async || {
                     in_locale_of(&Recipient(Some("de")), async { locale().tag() }).await
                 });
             });
         })
+}
+
+/// A language menu's handler: the visitor's choice, kept for their browser.
+async fn choose_language(Params(tag): Params<String>) -> laravel::Result<&'static str> {
+    if let Ok(locale) = Locale::parse(&tag) {
+        remember_locale(&locale);
+    }
+
+    Ok("chosen")
+}
+
+async fn choose_language_then_fail(Params(tag): Params<String>) -> laravel::Result<&'static str> {
+    choose_language(Params(tag)).await?;
+
+    Err(laravel::abort(StatusCode::CONFLICT))
 }
 
 fn create() -> Application {
@@ -239,4 +257,39 @@ async fn an_included_text_set_no_locale_has_stops_the_application() {
         .to_string();
 
     assert!(error.contains("the text set `notse` is included"), "{error}");
+}
+
+// A link from elsewhere with `?lang=` changes the language of its own page, never the visitor's for good.
+#[laravel::test(app = create)]
+async fn a_locale_in_the_query_counts_for_its_request_alone(app: Application) {
+    let linked = app.get("/?lang=de").header("accept-language", "en").await;
+
+    linked.assert_see("de").assert_header("content-language", "de");
+    assert_eq!(linked.cookie("locale"), None);
+    app.get("/")
+        .with_cookies_from(&linked)
+        .header("accept-language", "en")
+        .await
+        .assert_see("en");
+}
+
+#[laravel::test(app = create)]
+async fn a_chosen_language_is_kept_for_the_browser(app: Application) {
+    let chosen = app.post("/language/de").header("accept-language", "en").await;
+
+    chosen.assert_ok();
+    assert_eq!(chosen.cookie("locale").as_deref(), Some("de"));
+    app.get("/")
+        .with_cookies_from(&chosen)
+        .header("accept-language", "en")
+        .await
+        .assert_see("de");
+}
+
+#[laravel::test(app = create)]
+async fn a_choice_whose_page_failed_is_not_kept(app: Application) {
+    let failed = app.post("/language/de/then-fail").await;
+
+    failed.assert_status(409);
+    assert_eq!(failed.cookie("locale"), None);
 }

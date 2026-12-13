@@ -4,6 +4,37 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
 [Semantic Versioning](https://semver.org/).
 
+## 0.5.0 – 2026-12-13
+
+`?lang=` counts for its own request alone, and a visitor's choice is kept with `remember_locale`.
+
+### Upgrading
+
+`?lang=` no longer sets the cookie: call `remember_locale` where visitors choose a language, and drop
+`localization.remember = false`. `LocalizationConfig`, `Detected` and `Source` are `#[non_exhaustive]`: change the
+fields of the configuration you are handed instead of writing it as a literal, and give a `match` on `Source` a
+wildcard arm. [UPGRADE.md](UPGRADE.md) has the details.
+
+### Added
+
+- `remember_locale`: keeps a locale for the visitor's browser, for the handler of a language menu. The middleware sets
+  the cookie, outside the `web` group's encryption, and only after a page that succeeded.
+
+### Changed
+
+- A locale in the query parameter counts for its own request alone. Before, it set a cookie that lasted, so a link
+  from elsewhere changed a visitor's language for good.
+- `LocalizationConfig`, `Detected` and `Source` are `#[non_exhaustive]`.
+
+### Removed
+
+- `LocalizationConfig::remember`.
+
+### Documentation
+
+- The README links the upgrade notes, and the code and docs are in US spelling, which `scripts/check-spelling.sh`
+  checks in CI.
+
 ## 0.4.0 – 2026-12-10
 
 Text sets: the texts of a part of an application that a build may leave out.

@@ -2,6 +2,18 @@
 
 Deutsch: [UPGRADE.de.md](UPGRADE.de.md).
 
+## From 0.4 to 0.5
+
+- **`?lang=` no longer sets a cookie.** A locale in the query parameter counts for its own request alone, so a link
+  from elsewhere can't change a visitor's language for good. Where visitors choose a language, call
+  `remember_locale(&locale)` in that handler: the middleware then answers with the cookie, as it did after `?lang=`.
+  See [Keeping a visitor's choice](README.md#keeping-a-visitors-choice). The field `remember` is gone; code that
+  set `localization.remember = false` drops that line.
+- **`LocalizationConfig`, `Detected` and `Source` are `#[non_exhaustive]`.** Settings and sources may grow in a minor
+  release. Change the fields of the configuration `with_localization_config` hands you, or of
+  `LocalizationConfig::default()`, instead of writing the struct as a literal; a `match` on `Source` gets a wildcard
+  arm.
+
 ## From 0.3 to 0.4
 
 Nothing changes for an application that names no text set. The configuration has a new field, `sets`: code that builds a `LocalizationConfig` with all its fields written out adds `sets: Vec::new()`, and one that uses `..LocalizationConfig::default()` needs no change. To keep the texts of a part a build may leave out apart, see [Text sets](README.md#text-sets).

@@ -7,7 +7,10 @@ use crate::error::LocalizationError;
 use crate::locale::Locale;
 
 /// Where the locale of a request can come from.
+///
+/// More sources may come in a minor release: match it with a wildcard arm.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Source {
     /// A query parameter, such as `?lang=fr`. See [`LocalizationConfig::query_parameter`].
     Query,
@@ -30,7 +33,12 @@ pub enum Source {
 /// A variable that isn't a locale stops the application at startup, named among the framework's own
 /// problems. Set the rest in code with
 /// [`LocalizationExt::with_localization_config`](crate::LocalizationExt::with_localization_config).
+///
+/// More settings may come in a minor release, so the struct can't be written as a literal: change the fields of the
+/// one [`with_localization_config`](crate::LocalizationExt::with_localization_config) hands you, or of
+/// `LocalizationConfig::default()`.
 #[derive(Clone, Debug, Section)]
+#[non_exhaustive]
 pub struct LocalizationConfig {
     /// The locale used when a request doesn't name a supported one.
     #[env("APP_LOCALE", default = Locale::english())]
@@ -54,13 +62,9 @@ pub struct LocalizationConfig {
     /// The query parameter that names a locale. Defaults to `lang`.
     #[section(default = "lang")]
     pub query_parameter: String,
-    /// The cookie that remembers a locale. Defaults to `locale`.
+    /// The cookie that keeps a locale [`remember_locale`](crate::remember_locale) chose. Defaults to `locale`.
     #[section(default = "locale")]
     pub cookie: String,
-    /// Whether to set the cookie when a request chose its locale with the query parameter, so the
-    /// next visit remembers it. Defaults to `true`.
-    #[section(default = true)]
-    pub remember: bool,
     /// Whether to load the validation messages that ship with this package. Defaults to `true`.
     #[section(default = true)]
     pub bundled_validation: bool,

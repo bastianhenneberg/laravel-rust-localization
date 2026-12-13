@@ -1,6 +1,6 @@
 //! Finding the locale of a request, and the middleware that applies it.
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use laravel::cookie::{Cookie, SameSite};
 use laravel::http::{Middleware, Next, Request, Response};
@@ -13,6 +13,7 @@ use crate::translator::Translator;
 
 /// How a request's locale was chosen.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Detected {
     /// The locale to use. Always one the application supports.
     pub locale: Locale,
@@ -24,8 +25,8 @@ pub struct Detected {
 ///
 /// The sources are tried in order, and the first that names a *supported* locale wins:
 ///
-/// - **Query**: `?lang=fr`. It is matched like `Accept-Language`, so `?lang=fr-CA` finds `fr`.
-/// - **Cookie**: the remembered choice, matched the same way.
+/// - **Query**: `?lang=fr`, for this request alone. It is matched like `Accept-Language`, so `?lang=fr-CA` finds `fr`.
+/// - **Cookie**: the choice [`remember_locale`] kept, matched the same way.
 /// - **Accept-Language**: the browser's preferences. See [`negotiate`].
 ///
 /// When none match, the default locale is used.
@@ -128,6 +129,47 @@ fn query_value(query: &str, name: &str) -> Option<String> {
     })
 }
 
+tokio::task_local! {
+    static CHOSEN: Arc<Mutex<Option<Locale>>>;
+}
+
+/// Keeps `locale` for the browser of the current request: its answer brings the cookie that the cookie source reads,
+/// for as long as the browser keeps it.
+///
+/// Call it where a visitor chooses a language, such as the handler of a language menu. A locale in the query parameter
+/// counts for its own request alone, so a link from elsewhere can't change a visitor's language for good. The
+/// [`DetectLocale`] middleware sets the cookie, outside the `web` group, so it stays readable before the group
+/// decrypts the request's cookies; outside a request it serves, this does nothing.
+///
+/// ```no_run
+/// use laravel::prelude::*;
+/// use laravel_rust_localization::{Locale, remember_locale};
+///
+/// #[laravel::input]
+/// #[validate(anyone)]
+/// struct Chosen {
+///     #[validate(required)]
+///     locale: String,
+/// }
+///
+/// async fn update(Valid(chosen): Valid<Chosen>) -> laravel::Result<Redirect> {
+///     if let Ok(locale) = Locale::parse(&chosen.locale) {
+///         remember_locale(&locale);
+///     }
+///
+///     Ok(Redirect::back())
+/// }
+/// ```
+pub fn remember_locale(locale: &Locale) {
+    CHOSEN
+        .try_with(|chosen| {
+            if let Ok(mut chosen) = chosen.lock() {
+                *chosen = Some(locale.clone());
+            }
+        })
+        .unwrap_or_default();
+}
+
 /// Sets the locale of each request.
 ///
 /// It detects the locale with a [`Detector`], runs the rest of the request inside a [`Scope`] (so
@@ -136,8 +178,7 @@ fn query_value(query: &str, name: &str) -> Option<String> {
 /// - `Content-Language: <locale>`;
 /// - `Vary: Accept-Language`, when the browser's header can decide the locale, so a cache doesn't
 ///   serve one language to everyone;
-/// - a cookie that remembers the locale, when the request chose it with the query parameter and
-///   [`remember`](LocalizationConfig::remember) is on.
+/// - the cookie that keeps a locale, when the request chose one with [`remember_locale`] and its page succeeded.
 ///
 /// [`with_localization`](crate::LocalizationExt::with_localization) adds it to the application for
 /// you, as global middleware.
@@ -145,7 +186,6 @@ fn query_value(query: &str, name: &str) -> Option<String> {
 pub struct DetectLocale {
     translator: Translator,
     detector: Arc<Detector>,
-    remember: bool,
     cookie: String,
 }
 
@@ -156,7 +196,6 @@ impl DetectLocale {
         Self {
             translator,
             detector: Arc::new(detector),
-            remember: config.remember,
             cookie: config.cookie.clone(),
         }
     }
@@ -170,7 +209,8 @@ impl Middleware for DetectLocale {
 
         let scope = Scope::new(self.translator.clone(), detected.locale.clone())
             .with_supported(Arc::clone(&self.detector.supported));
-        let mut response = scope.run(next.run(request)).await;
+        let chosen = Arc::new(Mutex::new(None));
+        let mut response = CHOSEN.scope(Arc::clone(&chosen), scope.run(next.run(request))).await;
 
         // A handler that set its own `Content-Language` knows better.
         if !response.headers().contains_key("content-language")
@@ -197,13 +237,15 @@ impl Middleware for DetectLocale {
             }
         }
 
-        // Remember a choice made in the query, but not from a page that failed: a link to
-        // `/does-not-exist?lang=fr` must not change a visitor's language.
-        let chose_it = detected.source == Some(Source::Query);
+        // Not from a page that failed: a choice that didn't go through isn't one to keep.
+        let chosen = chosen.lock().ok().and_then(|mut chosen| chosen.take());
         let succeeded = !response.status().is_client_error() && !response.status().is_server_error();
-        if self.remember && chose_it && succeeded && current_cookie.as_deref() != Some(tag.as_str()) {
+        if let Some(chosen) = chosen
+            && succeeded
+            && current_cookie.as_deref() != Some(chosen.tag().as_str())
+        {
             response = response.with_cookie(
-                Cookie::new(self.cookie.clone(), tag)
+                Cookie::new(self.cookie.clone(), chosen.tag())
                     .forever()
                     .path("/")
                     .same_site(SameSite::Lax),
