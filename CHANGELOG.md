@@ -4,6 +4,19 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
 [Semantic Versioning](https://semver.org/).
 
+## 0.5.1 – 2026-12-13
+
+### Fixed
+
+- `remember_locale` keeps only a locale the application speaks: the middleware matches the choice against the
+  supported locales, as it does the query and the cookie, so `de-AT` keeps `de`, and a locale the application doesn't
+  speak keeps no cookie. Before, any locale became a cookie, which the next request ignored.
+
+### Documentation
+
+- When the cookie comes: unless the answer is an error (`4xx` or `5xx`), so a redirect, a language menu's usual
+  answer, keeps the choice; and not from a task started with `tokio::spawn`, which leaves the request behind.
+
 ## 0.5.0 – 2026-12-13
 
 `?lang=` counts for its own request alone, and a visitor's choice is kept with `remember_locale`.
