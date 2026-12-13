@@ -18,7 +18,8 @@ wildcard arm. [UPGRADE.md](UPGRADE.md) has the details.
 ### Added
 
 - `remember_locale`: keeps a locale for the visitor's browser, for the handler of a language menu. The middleware sets
-  the cookie, outside the `web` group's encryption, and only after a page that succeeded.
+  the cookie, and only after a page that succeeded. Don't set it in the handler: the `web` group would encrypt it, and
+  the middleware, which reads it before the group decrypts, would no longer find it.
 
 ### Changed
 

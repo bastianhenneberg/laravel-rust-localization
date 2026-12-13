@@ -274,7 +274,7 @@ async fn update(Valid(chosen): Valid<ChosenLanguage>) -> laravel::Result<Redirec
 }
 ```
 
-Die Middleware setzt das Cookie selbst, außerhalb der `web`-Gruppe, die ein Cookie aus dem Handler verschlüsseln würde; die Middleware liest es, bevor die Gruppe die Cookies der Anfrage entschlüsselt.
+Setze das Cookie `locale` nicht selbst: Die `web`-Gruppe verschlüsselt jedes Cookie, das ein Handler setzt, und die Middleware, die vor dem Entschlüsseln durch die Gruppe läuft, könnte es nicht mehr lesen. Darum setzt es die Middleware, außerhalb der Gruppe.
 
 ### Welche Sprachen unterstützt sind
 

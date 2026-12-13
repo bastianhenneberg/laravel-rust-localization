@@ -137,9 +137,10 @@ tokio::task_local! {
 /// for as long as the browser keeps it.
 ///
 /// Call it where a visitor chooses a language, such as the handler of a language menu. A locale in the query parameter
-/// counts for its own request alone, so a link from elsewhere can't change a visitor's language for good. The
-/// [`DetectLocale`] middleware sets the cookie, outside the `web` group, so it stays readable before the group
-/// decrypts the request's cookies; outside a request it serves, this does nothing.
+/// counts for its own request alone, so a link from elsewhere can't change a visitor's language for good. Don't set the
+/// cookie in the handler: the `web` group would encrypt it, and the [`DetectLocale`] middleware, which reads it before
+/// the group decrypts, would no longer find it. So the middleware sets it; outside a request it serves, this does
+/// nothing.
 ///
 /// ```no_run
 /// use laravel::prelude::*;
