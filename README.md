@@ -260,7 +260,7 @@ When none match, the default locale is used. The response gets `Content-Language
 
 ### Keeping a visitor's choice
 
-A locale in the query parameter counts for its own request alone: a link from elsewhere can't change a visitor's language for good. Where a visitor chooses a language, such as in a language menu, `remember_locale` keeps it for their browser. The middleware answers with the cookie, but only when the page succeeded:
+A locale in the query parameter counts for its own request alone: a link from elsewhere can't change a visitor's language for good. Where a visitor chooses a language, such as in a language menu, `remember_locale` keeps it for their browser. The middleware answers with the cookie unless the answer is an error (`4xx` or `5xx`); a redirect, a language menu's usual answer, keeps the choice. It keeps the supported locale the choice matches, such as `de` for `de-AT`, and nothing for a locale the application doesn't speak:
 
 ```rust,ignore
 use laravel_rust_localization::{Locale, remember_locale};

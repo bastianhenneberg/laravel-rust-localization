@@ -31,6 +31,7 @@ fn configure() -> ApplicationBuilder {
                 route.get("/", async || locale().tag());
                 route.post("/language/{tag}", choose_language);
                 route.post("/language/{tag}/then-fail", choose_language_then_fail);
+                route.post("/language/{tag}/then-home", choose_language_and_go_home);
                 route.get("/for-a-german-reader", async || {
                     in_locale_of(&Recipient(Some("de")), async { locale().tag() }).await
                 });
@@ -45,6 +46,12 @@ async fn choose_language(Params(tag): Params<String>) -> laravel::Result<&'stati
     }
 
     Ok("chosen")
+}
+
+async fn choose_language_and_go_home(Params(tag): Params<String>) -> laravel::Result<Redirect> {
+    choose_language(Params(tag)).await?;
+
+    Ok(Redirect::to("/"))
 }
 
 async fn choose_language_then_fail(Params(tag): Params<String>) -> laravel::Result<&'static str> {
@@ -292,4 +299,66 @@ async fn a_choice_whose_page_failed_is_not_kept(app: Application) {
 
     failed.assert_status(409);
     assert_eq!(failed.cookie("locale"), None);
+}
+
+/// The `Set-Cookie` lines of `response` for the locale cookie, as the browser gets them.
+fn locale_cookies(response: &laravel::testing::TestResponse) -> Vec<String> {
+    response
+        .headers()
+        .get_all("set-cookie")
+        .iter()
+        .filter_map(|value| value.to_str().ok())
+        .filter(|value| value.starts_with("locale="))
+        .map(str::to_owned)
+        .collect()
+}
+
+#[laravel::test(app = create)]
+async fn the_kept_language_is_a_cookie_scripts_cant_read_sent_on_every_page(app: Application) {
+    let cookies = locale_cookies(&app.post("/language/de").await);
+
+    let [cookie] = cookies.as_slice() else {
+        panic!("one locale cookie: {cookies:?}");
+    };
+    assert!(cookie.starts_with("locale=de;"), "{cookie}");
+    for attribute in ["HttpOnly", "SameSite=Lax", "Path=/", "Max-Age="] {
+        assert!(cookie.contains(attribute), "{attribute} in {cookie}");
+    }
+}
+
+// A language menu usually answers with a redirect: that is no failure.
+#[laravel::test(app = create)]
+async fn a_choice_answered_with_a_redirect_is_kept(app: Application) {
+    let chosen = app.post("/language/de/then-home").await;
+
+    chosen.assert_redirect();
+    assert_eq!(chosen.cookie("locale").as_deref(), Some("de"));
+}
+
+#[laravel::test(app = create)]
+async fn the_same_choice_again_sends_no_cookie(app: Application) {
+    let first = app.post("/language/de").await;
+    let again = app.post("/language/de").with_cookies_from(&first).await;
+
+    assert_eq!(locale_cookies(&again), Vec::<String>::new());
+}
+
+#[laravel::test(app = create)]
+async fn the_cookie_keeps_only_a_locale_the_application_speaks(app: Application) {
+    let regional = app.post("/language/de-AT").await;
+    let unspoken = app.post("/language/fr").await;
+
+    assert_eq!(regional.cookie("locale").as_deref(), Some("de"));
+    assert_eq!(locale_cookies(&unspoken), Vec::<String>::new());
+}
+
+#[laravel::test(app = create)]
+async fn a_link_with_another_language_leaves_the_kept_one(app: Application) {
+    let chosen = app.post("/language/de").await;
+
+    let linked = app.get("/?lang=en").with_cookies_from(&chosen).await;
+
+    linked.assert_see("en");
+    assert_eq!(locale_cookies(&linked), Vec::<String>::new());
+    app.get("/").with_cookies_from(&chosen).await.assert_see("de");
 }

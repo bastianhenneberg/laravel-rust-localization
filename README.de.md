@@ -260,7 +260,7 @@ Passt keine, gilt die Standardsprache. Die Antwort bekommt `Content-Language` (a
 
 ### Die Wahl eines Besuchers merken
 
-Eine Sprache im Query-Parameter gilt nur für ihre eigene Anfrage: Ein Link von anderswo kann die Sprache eines Besuchers nicht dauerhaft ändern. Wo ein Besucher eine Sprache wählt, etwa in einem Sprachmenü, merkt `remember_locale` sie für seinen Browser. Die Middleware antwortet mit dem Cookie, aber nur, wenn die Seite gelungen ist:
+Eine Sprache im Query-Parameter gilt nur für ihre eigene Anfrage: Ein Link von anderswo kann die Sprache eines Besuchers nicht dauerhaft ändern. Wo ein Besucher eine Sprache wählt, etwa in einem Sprachmenü, merkt `remember_locale` sie für seinen Browser. Die Middleware antwortet mit dem Cookie, außer die Antwort ist ein Fehler (`4xx` oder `5xx`); eine Weiterleitung, die übliche Antwort eines Sprachmenüs, behält die Wahl. Sie behält die unterstützte Sprache, zu der die Wahl passt, etwa `de` für `de-AT`, und nichts für eine Sprache, die die Anwendung nicht spricht:
 
 ```rust,ignore
 use laravel_rust_localization::{Locale, remember_locale};

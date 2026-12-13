@@ -139,8 +139,12 @@ tokio::task_local! {
 /// Call it where a visitor chooses a language, such as the handler of a language menu. A locale in the query parameter
 /// counts for its own request alone, so a link from elsewhere can't change a visitor's language for good. Don't set the
 /// cookie in the handler: the `web` group would encrypt it, and the [`DetectLocale`] middleware, which reads it before
-/// the group decrypts, would no longer find it. So the middleware sets it; outside a request it serves, this does
-/// nothing.
+/// the group decrypts, would no longer find it. So the middleware sets it, unless the answer is an error (`4xx` or
+/// `5xx`): a redirect, the usual answer of a language menu, keeps the choice. It keeps the supported locale `locale`
+/// matches, such as `de` for `de-AT`, and nothing for a locale the application doesn't speak.
+///
+/// Outside a request the middleware serves, this does nothing, and so it does in a task started with `tokio::spawn`,
+/// which leaves the request behind.
 ///
 /// ```no_run
 /// use laravel::prelude::*;
@@ -179,7 +183,7 @@ pub fn remember_locale(locale: &Locale) {
 /// - `Content-Language: <locale>`;
 /// - `Vary: Accept-Language`, when the browser's header can decide the locale, so a cache doesn't
 ///   serve one language to everyone;
-/// - the cookie that keeps a locale, when the request chose one with [`remember_locale`] and its page succeeded.
+/// - the cookie that keeps a locale, when the request chose one with [`remember_locale`] and its answer is no error.
 ///
 /// [`with_localization`](crate::LocalizationExt::with_localization) adds it to the application for
 /// you, as global middleware.
@@ -239,7 +243,12 @@ impl Middleware for DetectLocale {
         }
 
         // Not from a page that failed: a choice that didn't go through isn't one to keep.
-        let chosen = chosen.lock().ok().and_then(|mut chosen| chosen.take());
+        // Matched as the query and the cookie are, so the cookie keeps only a locale the application speaks.
+        let chosen = chosen
+            .lock()
+            .ok()
+            .and_then(|mut chosen| chosen.take())
+            .and_then(|chosen| negotiate(&chosen.tag(), &self.detector.supported));
         let succeeded = !response.status().is_client_error() && !response.status().is_server_error();
         if let Some(chosen) = chosen
             && succeeded
