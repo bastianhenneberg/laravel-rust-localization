@@ -134,7 +134,7 @@ pub(crate) fn substitute(template: &str, params: &Params) -> String {
 }
 
 /// A piece of a template: fixed text, or the name of a placeholder without its colon.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug)]
 pub(crate) enum Part<'a> {
     Text(&'a str),
     Placeholder(&'a str),

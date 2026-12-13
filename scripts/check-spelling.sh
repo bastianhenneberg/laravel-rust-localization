@@ -8,7 +8,7 @@ cd "$root"
 
 british='recognis|normalis|capitalis|organis|initialis|serialis|authoris|customis|optimis|summaris|prioritis|'
 british+='categoris|standardis|utilis|sanitis|tokenis|memoris|visualis|analys(e|es|ed|ing)\b|localis(e|ed|es|ing|ation)|'
-british+='colour|behaviour|favour|honour|centre|cancell|labell|travell|modell|catalogue|licence|misspelt|whilst'
+british+='colour|behaviour|favour|honour|centre|cancell(ed|ing)|labell(ed|ing)|travell(ed|ing|er)|modell(ed|ing)|catalogue|licence|misspelt|whilst'
 
 if git grep -n -i -E "$british" -- src tests js README.md Cargo.toml; then
     echo "British spelling above: write it in US English." >&2
