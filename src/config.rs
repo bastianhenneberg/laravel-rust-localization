@@ -79,8 +79,9 @@ pub struct LocalizationConfig {
     pub sets: Vec<String>,
     /// Whether [`inertia::shared`](crate::inertia::shared) sends the translations once for each locale and
     /// version of the texts, instead of on every visit. Defaults to `false`. Turn it on once the
-    /// application's language menu flushes Inertia's prefetch cache: a page prefetched before the
-    /// language changed would otherwise come without translations. The README has the line.
+    /// application's language menu flushes Inertia's prefetch cache after the language changed: a page
+    /// prefetched before the change comes in the old language otherwise, and without any translations when
+    /// the prefetch is answered only after the change. The README has the line.
     pub translations_once: bool,
 }
 

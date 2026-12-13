@@ -416,14 +416,16 @@ Application::configure()
     .with_localization_config(|localization| localization.translations_once = true)
 ```
 
-Turn it on only once your language menu flushes Inertia's prefetch cache after the language changed:
+Let your language menu flush Inertia's prefetch cache once the language changed, with this setting or without it:
 
 ```tsx
-<Form action={updateLocale()} options={{ onSuccess: () => router.flushAll() }}>
+<Form action={updateLocale()} onSuccess={() => router.flushAll()}>
 ```
 
-A page prefetched before the change still names the old language's key. Without the flush, that page would come without
-any translations; while every visit sends them, it comes in the old language instead.
+Without the flush, a page prefetched before the change comes from the cache in the old language, as it does when every
+visit sends the translations. With `translations_once` it can come without any: when the prefetch is answered only after
+the language changed, the page no longer has the old language's texts to fill in. Turn the setting on once the menu
+flushes.
 
 ### Plural messages in the browser
 

@@ -416,14 +416,17 @@ Application::configure()
     .with_localization_config(|localization| localization.translations_once = true)
 ```
 
-Schalte es erst ein, wenn dein Sprachmenü nach dem Wechsel der Sprache den Prefetch-Cache von Inertia leert:
+Lass dein Sprachmenü nach dem Wechsel der Sprache den Prefetch-Cache von Inertia leeren, mit dieser Einstellung und
+ohne sie:
 
 ```tsx
-<Form action={updateLocale()} options={{ onSuccess: () => router.flushAll() }}>
+<Form action={updateLocale()} onSuccess={() => router.flushAll()}>
 ```
 
-Eine Seite, die vor dem Wechsel vorgeladen wurde, nennt noch den Schlüssel der alten Sprache. Ohne das Leeren käme sie
-ganz ohne Übersetzungen; schickt jeder Besuch sie, kommt sie in der alten Sprache.
+Ohne das Leeren kommt eine Seite, die vor dem Wechsel vorgeladen wurde, aus dem Cache in der alten Sprache, wie wenn
+jeder Besuch die Übersetzungen schickt. Mit `translations_once` kann sie ganz ohne kommen: Wird der Prefetch erst nach
+dem Wechsel beantwortet, hat die Seite die Texte der alten Sprache nicht mehr zum Einsetzen. Schalte die Einstellung
+ein, sobald das Menü leert.
 
 ### Pluralformen im Browser
 

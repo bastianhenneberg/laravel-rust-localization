@@ -10,8 +10,9 @@ All notable changes to this project are documented here. The format follows
 
 - `LocalizationConfig::translations_once`: Inertia pages get the translations once for each locale and version of the
   texts, instead of on every visit, where they are most of what a page change sends. Off by default: turn it on once
-  the application's language menu calls `router.flushAll()` after the language changed, or a page prefetched before
-  comes without translations. The README has the line.
+  the application's language menu calls `router.flushAll()` after the language changed. Without it a page prefetched
+  before the change comes in the old language, as it does today, and without any translations when the prefetch is
+  answered only after the change. The README has the line, which helps with either setting.
 
 ## 0.5.1 – 2026-12-13
 
