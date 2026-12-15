@@ -78,10 +78,11 @@ pub struct LocalizationConfig {
     /// the groups in `<locale>/<set>/`, such as `lang/en/notes/app.json`. See [`include`](Self::include).
     pub sets: Vec<String>,
     /// Whether [`inertia::shared`](crate::inertia::shared) sends the translations once for each locale and
-    /// version of the texts, instead of on every visit. Defaults to `false`. Turn it on once the
-    /// application's language menu flushes Inertia's prefetch cache after the language changed: a page
-    /// prefetched before the change comes in the old language otherwise, and without any translations when
-    /// the prefetch is answered only after the change. The README has the line.
+    /// version of the texts, instead of on every visit. Defaults to `true`. Let the application's language
+    /// menu flush Inertia's prefetch cache after the language changed: a page prefetched before the change comes
+    /// in the old language otherwise, and without any translations when the prefetch is answered only after
+    /// the change. The README has the line. Turn it off for a language menu that can't flush.
+    #[section(default = true)]
     pub translations_once: bool,
 }
 

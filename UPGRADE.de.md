@@ -2,6 +2,24 @@
 
 English: [UPGRADE.md](UPGRADE.md).
 
+## Von 0.5 auf 0.6
+
+- **`translations_once` ist standardmäßig an.** Inertia-Seiten bekommen die Übersetzungen einmal je Sprache und
+  Version der Texte. Lass das Sprachmenü nach dem Wechsel der Sprache den Prefetch-Cache von Inertia leeren, wie
+  [Übersetzungen einmal](README.de.md#übersetzungen-einmal) zeigt:
+
+  ```tsx
+  <Form action={updateLocale()} onSuccess={() => router.flushAll()}>
+  ```
+
+  Ohne das Leeren kann eine vor dem Wechsel vorgeladene Seite ganz ohne Texte kommen. Ein Menü, das nicht leeren
+  kann, schaltet die Einstellung mit `localization.translations_once = false` aus.
+- **`Scope::with_locale` bleibt bei den Sprachen, die die Anwendung anbietet.** Es gleicht die Sprache ab wie
+  `negotiate`, `de-AT` ergibt also `de`, und eine Sprache, die die Anwendung nicht anbietet, lässt den Scope in seiner
+  bisherigen Sprache. Bisher lief die Anfrage in dieser Sprache, ohne eigene Texte. Eine Middleware, die vor
+  `with_locale` selbst `negotiate` aufrief, kann die Sprache des Benutzers direkt übergeben; Code, der auf eine Sprache
+  außerhalb von `APP_LOCALES` umstellen wollte, nimmt sie dort auf.
+
 ## Von 0.4 auf 0.5
 
 - **`?lang=` setzt kein Cookie mehr.** Eine Sprache im Query-Parameter gilt nur für ihre eigene Anfrage, damit ein

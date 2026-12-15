@@ -43,13 +43,13 @@ fn configure() -> ApplicationBuilder {
 }
 
 fn every_visit() -> Application {
-    configure().with_localization().create()
+    configure()
+        .with_localization_config(|localization| localization.translations_once = false)
+        .create()
 }
 
 fn once() -> Application {
-    configure()
-        .with_localization_config(|localization| localization.translations_once = true)
-        .create()
+    configure().with_localization().create()
 }
 
 /// An application whose own middleware switches every visitor to German, as one that keeps a language in the profile.
@@ -60,7 +60,7 @@ fn once_with_a_profile_language() -> Application {
                 web.prepend(profile_language);
             });
         })
-        .with_localization_config(|localization| localization.translations_once = true)
+        .with_localization()
         .create()
 }
 
@@ -97,7 +97,7 @@ fn once_key(page: &serde_json::Value) -> String {
 }
 
 #[laravel::test(app = every_visit)]
-async fn by_default_every_visit_carries_the_translations(app: Application) {
+async fn turned_off_every_visit_carries_the_translations(app: Application) {
     let page = visit(&app, "de", Some("translations.de.0123456789abcdef"))
         .await
         .assert_ok()
@@ -108,7 +108,7 @@ async fn by_default_every_visit_carries_the_translations(app: Application) {
 }
 
 #[laravel::test(app = once)]
-async fn once_on_a_second_visit_comes_without_the_translations(app: Application) {
+async fn by_default_a_second_visit_comes_without_the_translations(app: Application) {
     let first = visit(&app, "en", None).await.assert_ok().json();
     assert_eq!(first["props"]["translations"]["messages"]["title"], "Contact");
     let key = once_key(&first);
@@ -169,4 +169,26 @@ async fn once_holds_in_the_language_the_application_chooses(app: Application) {
     assert!(second["props"].get("translations").is_none(), "{second}");
     assert_eq!(second["props"]["locale"], "de");
     assert_eq!(second["props"]["locales"], serde_json::json!(["en", "de"]));
+}
+
+/// A partial reload of the page's `only` props, by a client that has the translations under `has`, if any.
+fn reload(app: &Application, only: &str, has: Option<&str>) -> laravel::testing::TestRequest {
+    visit(app, "en", has)
+        .header("x-inertia-partial-component", "Home")
+        .header("x-inertia-partial-data", only)
+}
+
+#[laravel::test(app = once)]
+async fn a_partial_reload_brings_the_translations_only_when_it_asks_for_them(app: Application) {
+    let key = once_key(&visit(&app, "en", None).await.json());
+
+    for has in [Some(key.as_str()), None] {
+        let greeting = reload(&app, "greeting", has).await.assert_ok().json();
+        assert_eq!(greeting["props"]["greeting"], "hi");
+        assert!(greeting["props"].get("translations").is_none(), "{greeting}");
+    }
+    let translations = reload(&app, "translations", Some(&key)).await.assert_ok().json();
+
+    assert_eq!(translations["props"]["translations"]["messages"]["title"], "Contact");
+    assert_eq!(once_key(&translations), key);
 }

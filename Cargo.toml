@@ -1,6 +1,6 @@
 [package]
 name = "laravel-rust-localization"
-version = "0.5.3"
+version = "0.6.0"
 edition = "2024"
 rust-version = "1.99"
 description = "Translations, locale detection and translated validation messages for Laravel for Rust applications."
@@ -9,7 +9,7 @@ repository = "https://github.com/bastianhenneberg/laravel-rust-localization"
 readme = "README.md"
 keywords = ["laravel", "i18n", "localization", "translation", "locale"]
 categories = ["internationalization", "localization", "web-programming"]
-include = ["/src/**", "/resources/lang/**", "/Cargo.toml", "/README.md", "/LICENSE", "/CHANGELOG.md", "/UPGRADE.md"]
+include = ["/src/**", "/resources/lang/**", "/Cargo.toml", "/README.md", "/docs/**", "/LICENSE", "/CHANGELOG.md", "/UPGRADE.md"]
 
 [package.metadata.docs.rs]
 all-features = true
@@ -49,6 +49,8 @@ tokio = { version = "1", default-features = false, features = ["rt"] }
 [package.metadata.cargo-shear]
 # Only there to switch on its `sync` feature; see the dependency's comment.
 ignored = ["icu_provider"]
+# Included into the doctests with `include!`, not reached by a `mod` line.
+ignored-paths = ["docs/doctests/*.rs"]
 
 [lints]
 workspace = true
@@ -56,6 +58,8 @@ workspace = true
 [workspace]
 
 [dev-dependencies]
+# The README's examples have a user model, which needs the framework's models and a database driver for them.
+laravel-rust = { version = "0.3.0", default-features = false, features = ["database-postgres"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "sync", "time"] }
 
 # Lint set of the Pragmatic Rust Guidelines (M-STATIC-VERIFICATION), plus the rules of AGENTS.md.

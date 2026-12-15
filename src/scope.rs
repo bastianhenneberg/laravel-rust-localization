@@ -4,6 +4,7 @@ use std::sync::{Arc, Mutex};
 
 use crate::config::LocalizationConfig;
 use crate::locale::Locale;
+use crate::negotiate::negotiate;
 use crate::params::Params;
 use crate::plural::Count;
 use crate::translator::Translator;
@@ -18,7 +19,10 @@ use crate::translator::Translator;
 /// task of its own and does not inherit it: capture the scope first with [`Scope::current`], then
 /// run the work inside it with [`Scope::run`].
 ///
-/// ```ignore
+/// ```no_run
+/// # use laravel_rust_localization::Scope;
+/// # async fn send_receipt() {}
+/// # fn main() {
 /// let scope = Scope::current();
 /// laravel::task::spawn(async move {
 ///     let work = async { send_receipt().await };
@@ -27,6 +31,7 @@ use crate::translator::Translator;
 ///         None => work.await,
 ///     }
 /// });
+/// # }
 /// ```
 #[derive(Clone, Debug)]
 pub struct Scope {
@@ -64,11 +69,16 @@ impl Scope {
     }
 
     /// The same scope in another locale, such as the one a user chose in their profile: the translator, the locales
-    /// the application offers and how Inertia pages get the translations stay as they were. Give a locale the
-    /// application offers; [`negotiate`](crate::negotiate) with [`supported`](Self::supported) finds it.
+    /// the application offers and how Inertia pages get the translations stay as they were.
+    ///
+    /// While the scope knows the locales the application offers, as the one of [`DetectLocale`](crate::DetectLocale)
+    /// does, `locale` is matched against them as [`negotiate`](crate::negotiate) matches a browser's header: `de-AT`
+    /// gives `de`, and a locale the application doesn't offer leaves the scope as it is, so no page comes in a
+    /// language it has no texts for. A scope started with [`Scope::new`] alone takes `locale` as it is.
     ///
     /// Run the rest of the request in it from a middleware inside [`DetectLocale`](crate::DetectLocale), and the
-    /// response's `Content-Language` names this locale instead of the detected one.
+    /// response's `Content-Language` names this locale instead of the detected one. Where several scopes made with it
+    /// run in one request, the last one to start names it.
     ///
     /// ```
     /// use laravel_rust_localization::{Locale, Scope, Translator};
@@ -76,15 +86,25 @@ impl Scope {
     /// # fn main() -> Result<(), laravel_rust_localization::LocalizationError> {
     /// let scope = Scope::new(Translator::builder().build(), Locale::english()).with_supported([Locale::english(), Locale::parse("de")?]);
     ///
-    /// let german = scope.with_locale(Locale::parse("de")?);
+    /// let austrian = scope.clone().with_locale(Locale::parse("de-AT")?);
+    /// let french = scope.with_locale(Locale::parse("fr")?);
     ///
-    /// assert_eq!(german.locale().tag(), "de");
-    /// assert_eq!(german.supported().map(<[Locale]>::len), Some(2));
+    /// assert_eq!(austrian.locale().tag(), "de");
+    /// assert_eq!(austrian.supported().map(<[Locale]>::len), Some(2));
+    /// assert_eq!(french.locale().tag(), "en");
     /// # Ok(())
     /// # }
     /// ```
     #[must_use]
     pub fn with_locale(self, locale: Locale) -> Self {
+        let locale = match self.supported.as_deref() {
+            Some(supported) => match negotiate(&locale.tag(), supported) {
+                Some(offered) => offered,
+                None => return self,
+            },
+            None => locale,
+        };
+
         Self {
             locale,
             switched: true,
@@ -264,5 +284,30 @@ mod tests {
 
         let ((), switched_to) = noting_switches(english.run(async {})).await;
         assert_eq!(switched_to, None);
+    }
+
+    #[tokio::test]
+    async fn the_last_scope_that_switched_names_the_locale() {
+        let english = Scope::new(Translator::builder().build(), Locale::english());
+        let german = Locale::parse("de").unwrap();
+        let french = Locale::parse("fr").unwrap();
+
+        let ((), switched_to) = noting_switches(english.clone().with_locale(german).run(async {
+            english.with_locale(french.clone()).run(async {}).await;
+        }))
+        .await;
+
+        assert_eq!(switched_to, Some(french));
+    }
+
+    #[test]
+    fn a_locale_the_application_does_not_offer_switches_nothing() {
+        let offered = [Locale::english(), Locale::parse("de").unwrap()];
+        let english = Scope::new(Translator::builder().build(), Locale::english()).with_supported(offered);
+
+        let french = english.with_locale(Locale::parse("fr").unwrap());
+
+        assert_eq!(french.locale().tag(), "en");
+        assert!(!french.switched);
     }
 }

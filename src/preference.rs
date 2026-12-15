@@ -35,10 +35,29 @@ pub trait PrefersLocale {
 /// runs in the default locale. Outside a request it takes the translator from the container, so it
 /// works in a job or a console command too.
 ///
-/// ```ignore
+/// ```no_run
+/// # include!(concat!(env!("CARGO_MANIFEST_DIR"), "/docs/doctests/user.rs"));
+/// # use laravel::mail::{self, Mailable, Message};
+/// # struct ResetPassword {
+/// #     url: String,
+/// # }
+/// # impl Mailable for ResetPassword {
+/// #     fn build(&self) -> laravel::Result<Message> {
+/// #         Ok(Message::new().subject(self.url.clone()))
+/// #     }
+/// # }
+/// # impl laravel_rust_localization::PrefersLocale for User {
+/// #     fn preferred_locale(&self) -> Option<laravel_rust_localization::Locale> {
+/// #         self.locale.as_deref()?.parse().ok()
+/// #     }
+/// # }
+/// # async fn send(user: User, url: String) -> laravel::Result<()> {
 /// use laravel_rust_localization::in_locale_of;
 ///
 /// in_locale_of(&user, mail::to(&user.email).send(ResetPassword { url })).await?;
+/// # Ok(())
+/// # }
+/// # fn main() {}
 /// ```
 pub async fn in_locale_of<F: IntoFuture>(recipient: &impl PrefersLocale, work: F) -> F::Output {
     let (translator, supported) = match Scope::current() {

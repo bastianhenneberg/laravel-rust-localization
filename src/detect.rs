@@ -130,7 +130,25 @@ fn query_value(query: &str, name: &str) -> Option<String> {
 }
 
 tokio::task_local! {
-    static CHOSEN: Arc<Mutex<Option<Locale>>>;
+    static CHOSEN: Arc<Mutex<Option<Choice>>>;
+}
+
+/// What the current request chose to keep for its browser: the last call of [`remember_locale`] or
+/// [`forget_locale`] counts.
+#[derive(Debug)]
+enum Choice {
+    Remember(Locale),
+    Forget,
+}
+
+fn choose(choice: Choice) {
+    CHOSEN
+        .try_with(|chosen| {
+            if let Ok(mut chosen) = chosen.lock() {
+                *chosen = Some(choice);
+            }
+        })
+        .unwrap_or_default();
 }
 
 /// Keeps `locale` for the browser of the current request: its answer brings the cookie that the cookie source reads,
@@ -166,13 +184,30 @@ tokio::task_local! {
 /// }
 /// ```
 pub fn remember_locale(locale: &Locale) {
-    CHOSEN
-        .try_with(|chosen| {
-            if let Ok(mut chosen) = chosen.lock() {
-                *chosen = Some(locale.clone());
-            }
-        })
-        .unwrap_or_default();
+    choose(Choice::Remember(locale.clone()));
+}
+
+/// Forgets the locale [`remember_locale`] kept for the browser of the current request.
+///
+/// Its answer removes the cookie, on the path `/` where the middleware set it, so the next request detects the locale
+/// again from the browser's header. As with [`remember_locale`], the middleware does it, unless the answer is an
+/// error, and the last of the two that a request calls counts.
+///
+/// Call it where a visitor goes back to the browser's language, such as an entry "Browser language" in the language
+/// menu. Outside a request the middleware serves, this does nothing.
+///
+/// ```no_run
+/// use laravel::prelude::*;
+/// use laravel_rust_localization::forget_locale;
+///
+/// async fn destroy() -> Redirect {
+///     forget_locale();
+///
+///     Redirect::back()
+/// }
+/// ```
+pub fn forget_locale() {
+    choose(Choice::Forget);
 }
 
 /// Sets the locale of each request.
@@ -250,22 +285,24 @@ impl Middleware for DetectLocale {
 
         // Not from a page that failed: a choice that didn't go through isn't one to keep.
         // Matched as the query and the cookie are, so the cookie keeps only a locale the application speaks.
-        let chosen = chosen
-            .lock()
-            .ok()
-            .and_then(|mut chosen| chosen.take())
-            .and_then(|chosen| negotiate(&chosen.tag(), &self.detector.supported));
         let succeeded = !response.status().is_client_error() && !response.status().is_server_error();
-        if let Some(chosen) = chosen
-            && succeeded
-            && current_cookie.as_deref() != Some(chosen.tag().as_str())
-        {
-            response = response.with_cookie(
-                Cookie::new(self.cookie.clone(), chosen.tag())
-                    .forever()
-                    .path("/")
-                    .same_site(SameSite::Lax),
-            );
+        match chosen.lock().ok().and_then(|mut chosen| chosen.take()) {
+            Some(Choice::Remember(locale)) if succeeded => {
+                if let Some(chosen) = negotiate(&locale.tag(), &self.detector.supported)
+                    && current_cookie.as_deref() != Some(chosen.tag().as_str())
+                {
+                    response = response.with_cookie(
+                        Cookie::new(self.cookie.clone(), chosen.tag())
+                            .forever()
+                            .path("/")
+                            .same_site(SameSite::Lax),
+                    );
+                }
+            }
+            Some(Choice::Forget) if succeeded && current_cookie.is_some() => {
+                response = response.without_cookie(Cookie::new(self.cookie.clone(), "").path("/"));
+            }
+            _ => {}
         }
 
         Ok(response)

@@ -51,7 +51,7 @@ cargo add laravel-rust-localization
 
 Eine Zeile am Application-Builder:
 
-```rust,ignore
+```rust
 use laravel::Application;
 use laravel_rust_localization::LocalizationExt;
 
@@ -68,26 +68,27 @@ Nichts zu migrieren: Übersetzungen liegen in Dateien, nicht in der Datenbank.
 
 Freiwillig. Das Paket nimmt die Sprache aus der Anfrage. Wählen deine Benutzer eine Sprache in ihrem Profil, führe eine eigene Middleware innerhalb der Sprach-Middleware aus und stelle den Scope der Anfrage auf ihre Wahl um:
 
-```rust,ignore
-use laravel_rust_localization::{Scope, negotiate};
+```rust
+use laravel_rust_localization::{Locale, Scope};
 
 #[middleware]
 async fn profile_locale(auth: Auth<User>, request: Request, next: Next) -> laravel::Result<Response> {
     let (Some(user), Some(scope)) = (auth.user().await?, Scope::current()) else {
         return Ok(next.run(request).await);
     };
-    let chosen = user.locale.as_deref().and_then(|tag| negotiate(tag, scope.supported().unwrap_or_default()));
-    let Some(chosen) = chosen else { return Ok(next.run(request).await) };
+    let Some(chosen) = user.locale.as_deref().and_then(|tag| Locale::parse(tag).ok()) else {
+        return Ok(next.run(request).await);
+    };
 
     Ok(scope.with_locale(chosen).run(next.run(request)).await)
 }
 ```
 
-`with_locale` behält den Rest des Scopes: `translations_once` gilt weiter, und `Content-Language` nennt die Sprache des Benutzers. Ein mit `Scope::new` neu gestarteter Scope kennt weder die angebotenen Sprachen noch `translations_once`.
+`with_locale` gleicht die Wahl mit den Sprachen ab, die die Anwendung anbietet, wie den Header des Browsers: `de-AT` ergibt `de`, und eine Sprache, die die Anwendung nicht anbietet, lässt die Anfrage in der erkannten Sprache. Es behält den Rest des Scopes: `translations_once` gilt weiter, und `Content-Language` nennt die Sprache des Benutzers; stellen mehrere Middlewares um, gewinnt die letzte. Ein mit `Scope::new` neu gestarteter Scope kennt weder die angebotenen Sprachen noch `translations_once`.
 
 Eine E-Mail an jemand anderen gehört in dessen Sprache, nicht in die Sprache dessen, dessen Anfrage sie auslöst. Implementiere `PrefersLocale` für deinen Benutzer und sende mit `in_locale_of`; das geht in einer Anfrage, einem Job und einem Konsolenbefehl gleich:
 
-```rust,ignore
+```rust
 use laravel_rust_localization::{Locale, PrefersLocale, in_locale_of};
 
 impl PrefersLocale for User {
@@ -141,7 +142,7 @@ lang/
       app.json            {"notes": {"title": "Notizen"}} Schlüssel: app.notes.title, nur mit dem Satz `notes`
 ```
 
-```rust,ignore
+```rust
 Application::configure()
     .with_localization_config(|localization| {
         #[cfg(feature = "notes")]
@@ -213,7 +214,7 @@ assert_eq!(translator.translate(&"en".parse().unwrap(), "no.such.key", ()), "[en
 
 In einer Anfrage nutzen `trans`, `trans_with` und `locale` die Sprache des Besuchers:
 
-```rust,ignore
+```rust
 use laravel_rust_localization::{trans, trans_with};
 
 let title = trans("messages.welcome");
@@ -271,7 +272,7 @@ Passt keine, gilt die Standardsprache. Die Antwort bekommt `Content-Language` (a
 
 Eine Sprache im Query-Parameter gilt nur für ihre eigene Anfrage: Ein Link von anderswo kann die Sprache eines Besuchers nicht dauerhaft ändern. Wo ein Besucher eine Sprache wählt, etwa in einem Sprachmenü, merkt `remember_locale` sie für seinen Browser. Die Middleware antwortet mit dem Cookie, außer die Antwort ist ein Fehler (`4xx` oder `5xx`); eine Weiterleitung, die übliche Antwort eines Sprachmenüs, behält die Wahl. Sie behält die unterstützte Sprache, zu der die Wahl passt, etwa `de` für `de-AT`, und nichts für eine Sprache, die die Anwendung nicht spricht:
 
-```rust,ignore
+```rust
 use laravel_rust_localization::{Locale, remember_locale};
 
 async fn update(Valid(chosen): Valid<ChosenLanguage>) -> laravel::Result<Redirect> {
@@ -284,6 +285,8 @@ async fn update(Valid(chosen): Valid<ChosenLanguage>) -> laravel::Result<Redirec
 ```
 
 Setze das Cookie `locale` nicht selbst: Die `web`-Gruppe verschlüsselt jedes Cookie, das ein Handler setzt, und die Middleware, die vor dem Entschlüsseln durch die Gruppe läuft, könnte es nicht mehr lesen. Darum setzt es die Middleware, außerhalb der Gruppe.
+
+Um zur Sprache des Browsers zurückzukehren, etwa über einen Eintrag „Sprache des Browsers" im Menü, rufe stattdessen `forget_locale()` auf: Die Middleware entfernt das Cookie, auf demselben Pfad, auf dem sie es gesetzt hat, wieder außer die Antwort ist ein Fehler. Ruft eine Anfrage beides auf, zählt der letzte Aufruf.
 
 ### Welche Sprachen unterstützt sind
 
@@ -323,7 +326,7 @@ Einträge kommen nach Gewicht dran, dann in der Reihenfolge, in der der Browser 
 
 Die Middleware hält die Sprache in einem task-lokalen `Scope`, gleichzeitige Anfragen sehen also nie die Sprache der anderen. Ein Task, den du selbst startest, erbt ihn nicht. Gib ihn mit:
 
-```rust,ignore
+```rust
 use laravel_rust_localization::Scope;
 
 let scope = Scope::current();
@@ -370,7 +373,7 @@ Das Framework behält keine Regelnamen, sobald ein Fehler gebaut ist, es gibt al
 
 Sag dem Translator die englische Meldung einer Regel, die du geschrieben hast, und lege ihre Übersetzungen unter `validation.<name>` ab:
 
-```rust,ignore
+```rust
 Application::configure()
     .with_localization_config(|localization| {
         localization.add_validation_template("no_spaces", "The :attribute field must not contain spaces.");
@@ -401,7 +404,7 @@ Mit dem Feature `minijinja` fügt der Provider deinen Templates diese hinzu:
 
 Teile die Sprache und die Übersetzungen, die eine Seite braucht, mit jeder Inertia-Seite aus deiner Middleware `HandleInertiaRequests`, die innerhalb der Sprach-Middleware läuft:
 
-```rust,ignore
+```rust
 use laravel::inertia::{self, Props};
 
 impl inertia::Middleware for HandleInertiaRequests {
@@ -415,27 +418,27 @@ Die Props sind `locale`, `fallbackLocale`, `dir`, `locales`, `localeSwitcher` (o
 
 ### Übersetzungen einmal
 
-Standardmäßig trägt jeder Besuch die Übersetzungen, und sie sind das meiste, was ein Seitenwechsel schickt. Mit
-`translations_once` schickt ein Seitenwechsel sie nur, wenn der Client sie noch nicht hat: beim ersten Besuch, in einer
-anderen Sprache oder nachdem sich die Texte mit einem Deploy geändert haben. Der Client hält sie unter einem Schlüssel wie
-`translations.de.<version>`, die Version ein Hash der Texte, und die Seite liest `translations` wie bisher.
+Die Übersetzungen sind das meiste, was ein Seitenwechsel schickt. Deshalb schickt ein Seitenwechsel sie standardmäßig,
+mit `translations_once`, nur, wenn der Client sie noch nicht hat: beim ersten Besuch, in einer anderen Sprache oder
+nachdem sich die Texte mit einem Deploy geändert haben. Der Client hält sie unter einem Schlüssel wie
+`translations.de.<version>`, die Version ein Hash der Texte, und die Seite liest `translations` wie bisher. Ein
+teilweises Neuladen bringt sie nur, wenn es nach `translations` fragt.
 
-```rust,ignore
-Application::configure()
-    .with_localization_config(|localization| localization.translations_once = true)
-```
-
-Lass dein Sprachmenü nach dem Wechsel der Sprache den Prefetch-Cache von Inertia leeren, mit dieser Einstellung und
-ohne sie:
+Lass dein Sprachmenü nach dem Wechsel der Sprache den Prefetch-Cache von Inertia leeren:
 
 ```tsx
 <Form action={updateLocale()} onSuccess={() => router.flushAll()}>
 ```
 
-Ohne das Leeren kommt eine Seite, die vor dem Wechsel vorgeladen wurde, aus dem Cache in der alten Sprache, wie wenn
-jeder Besuch die Übersetzungen schickt. Mit `translations_once` kann sie ganz ohne kommen: Wird der Prefetch erst nach
-dem Wechsel beantwortet, hat die Seite die Texte der alten Sprache nicht mehr zum Einsetzen. Schalte die Einstellung
-ein, sobald das Menü leert.
+Ohne das Leeren kommt eine Seite, die vor dem Wechsel vorgeladen wurde, aus dem Cache in der alten Sprache, und sie kann
+ganz ohne Texte kommen: Wird der Prefetch erst nach dem Wechsel beantwortet, hat die Seite die Texte der alten Sprache
+nicht mehr zum Einsetzen. Ein Sprachmenü, das nicht leeren kann, schaltet die Einstellung aus, und jeder Besuch trägt
+wieder die Übersetzungen:
+
+```rust
+Application::configure()
+    .with_localization_config(|localization| localization.translations_once = false)
+```
 
 ### Pluralformen im Browser
 
@@ -460,7 +463,7 @@ Schalte das Feature `inertia` ab. `trans`, der `Translator` und die `MiniJinja`-
 
 `with_localization()` liest die Umgebung. Für alles andere nimm stattdessen `with_localization_config`:
 
-```rust,ignore
+```rust
 use laravel_rust_localization::{LocalizationExt, Source};
 
 Application::configure()
@@ -480,7 +483,7 @@ Application::configure()
 | `cookie` | keine | `locale` | Das Cookie, das die mit `remember_locale` gewählte Sprache hält. |
 | `bundled_validation` | keine | `true` | Lädt die mitgelieferten Validierungsmeldungen. |
 | `translate_validation` | keine | `true` | Übersetzt die Validierungsmeldungen des Frameworks. |
-| `translations_once` | keine | `false` | Schickt Inertia-Seiten die [Übersetzungen einmal](#übersetzungen-einmal) je Sprache und Version der Texte. |
+| `translations_once` | keine | `true` | Schickt Inertia-Seiten die [Übersetzungen einmal](#übersetzungen-einmal) je Sprache und Version der Texte. |
 | `sets` | keine | keiner | Die [Textsätze](#textsätze), die dazu geladen werden; einen fügt `include` hinzu. |
 
 Ein Wert in der Umgebung, der keine Sprache ist, etwa `APP_LOCALE=nope!`, oder eine Übersetzungsdatei, die sich nicht lesen lässt, **hält die Anwendung beim Start an** und nennt das Problem, statt erst bei der ersten Anfrage zu scheitern.

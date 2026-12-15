@@ -9,6 +9,7 @@ use std::collections::{BTreeSet, HashMap};
 
 use laravel::prelude::*;
 use laravel::testing::prelude::*;
+use laravel::validation::{Rule, Rules, ValidatesRequest};
 use laravel_rust_localization::{Locale, Translator, ValidationTranslator};
 
 /// Rules this test can't make fail: they need a database, a signed-in user, or an uploaded file.
@@ -187,8 +188,6 @@ struct EveryRule {
     doesnt_start_with: String,
     #[validate(doesnt_end_with(".exe"))]
     doesnt_end_with: String,
-    #[validate(one_of("draft", "published"))]
-    one_of: String,
     #[validate(same(kind))]
     same: String,
     #[validate(different(kind))]
@@ -240,6 +239,27 @@ async fn store(Valid(_): Valid<EveryRule>) -> &'static str {
     "valid"
 }
 
+/// `one_of`, with its list given in `rules`: the same in every spelling of the attribute the framework accepts. Apart
+/// from `EveryRule`, because Laravel checks the rules from `rules` only when every field decoded.
+#[laravel::input]
+struct OneOf {
+    one_of: String,
+}
+
+impl ValidatesRequest for OneOf {
+    fn authorize(_request: &Request) -> impl Future<Output = laravel::Result<bool>> {
+        std::future::ready(Ok(true))
+    }
+
+    fn rules(&self, _request: &Request, rules: Rules) -> impl Future<Output = laravel::Result<Rules>> {
+        std::future::ready(Ok(rules.field("one_of", [Rule::one_of(["draft", "published"])])))
+    }
+}
+
+async fn choose(Valid(_): Valid<OneOf>) -> &'static str {
+    "valid"
+}
+
 fn breaking_input() -> serde_json::Value {
     json!({
         "min_value": 1, "max_value": 5, "decimal": 1.5, "multiple_of": 5,
@@ -263,7 +283,7 @@ fn breaking_input() -> serde_json::Value {
         "missing_with": "here", "missing_with_all": "here", "prohibits": "here",
         "yes": "yes", "no": "no", "prohibited_if_accepted": "here", "prohibited_if_declined": "here",
         "starts_with": "0", "ends_with": "a.jpg", "doesnt_start_with": "_a", "doesnt_end_with": "a.exe",
-        "one_of": "other", "same": "pickup", "different": "ship",
+        "same": "pickup", "different": "ship",
         "confirmed": "a", "confirmed_confirmation": "b",
         "string": 5, "integer": "x", "numeric": "x", "boolean": "x", "character": "xy", "array": "x",
         "min_items": ["a"], "max_items": ["a", "b"], "distinct": ["a", "a"], "contains": ["a"],
@@ -281,18 +301,23 @@ async fn every_message_the_framework_writes_is_recognized() {
         .with_routing(|routing, _| {
             routing.web(|route| {
                 route.post("/every-rule", store);
+                route.post("/one-of", choose);
             });
         })
         .create();
 
-    let response = app
-        .post("/every-rule")
-        .header("accept-language", "en")
-        .json(breaking_input())
-        .await;
-    response.assert_status(422);
-    let errors = response.json()["errors"].clone();
-    let errors = errors.as_object().expect("the errors by field");
+    let mut errors = serde_json::Map::new();
+    for (path, input) in [
+        ("/every-rule", breaking_input()),
+        ("/one-of", json!({"one_of": "other"})),
+    ] {
+        let response = app.post(path).header("accept-language", "en").json(input).await;
+        response.assert_status(422);
+        let serde_json::Value::Object(found) = response.json()["errors"].clone() else {
+            panic!("the errors by field");
+        };
+        errors.extend(found);
+    }
 
     let validation = ValidationTranslator::new(Translator::builder().bundled().unwrap().build());
     let german = Locale::parse("de").unwrap();

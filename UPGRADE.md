@@ -2,6 +2,23 @@
 
 Deutsch: [UPGRADE.de.md](UPGRADE.de.md).
 
+## From 0.5 to 0.6
+
+- **`translations_once` is on by default.** Inertia pages get the translations once for each locale and version of
+  the texts. Let the language menu flush Inertia's prefetch cache after the language changed, as
+  [Translations once](README.md#translations-once) shows:
+
+  ```tsx
+  <Form action={updateLocale()} onSuccess={() => router.flushAll()}>
+  ```
+
+  Without the flush, a page prefetched before the change can come without any texts. A menu that can't flush turns the
+  setting off with `localization.translations_once = false`.
+- **`Scope::with_locale` keeps to the languages the application offers.** It matches the locale as `negotiate` does,
+  so `de-AT` gives `de`, and a locale the application doesn't offer leaves the scope in the language it had. Before, the
+  request ran in that locale, without texts of its own. A middleware that called `negotiate` before `with_locale` can
+  pass the user's locale directly; code that relied on switching to a locale outside `APP_LOCALES` adds it there.
+
 ## From 0.4 to 0.5
 
 - **`?lang=` no longer sets a cookie.** A locale in the query parameter counts for its own request alone, so a link

@@ -3,7 +3,9 @@
 use laravel::foundation::ApplicationBuilder;
 use laravel::prelude::*;
 use laravel::testing::prelude::*;
-use laravel_rust_localization::{Locale, LocalizationExt, PrefersLocale, in_locale_of, locale, remember_locale};
+use laravel_rust_localization::{
+    Locale, LocalizationExt, PrefersLocale, forget_locale, in_locale_of, locale, remember_locale,
+};
 
 #[laravel::input]
 #[validate(anyone)]
@@ -32,6 +34,10 @@ fn configure() -> ApplicationBuilder {
                 route.post("/language/{tag}", choose_language);
                 route.post("/language/{tag}/then-fail", choose_language_then_fail);
                 route.post("/language/{tag}/then-home", choose_language_and_go_home);
+                route.delete("/language", forget_language);
+                route.delete("/language/then-fail", forget_language_then_fail);
+                route.post("/language/{tag}/then-forget", choose_language_then_forget);
+                route.delete("/language/then-choose/{tag}", forget_language_then_choose);
                 route.get("/for-a-german-reader", async || {
                     in_locale_of(&Recipient(Some("de")), async { locale().tag() }).await
                 });
@@ -60,8 +66,39 @@ async fn choose_language_then_fail(Params(tag): Params<String>) -> laravel::Resu
     Err(laravel::abort(StatusCode::CONFLICT))
 }
 
+/// A language menu's way back to the browser's language.
+async fn forget_language() -> &'static str {
+    forget_locale();
+
+    "forgotten"
+}
+
+async fn forget_language_then_fail() -> laravel::Result<&'static str> {
+    forget_locale();
+
+    Err(laravel::abort(StatusCode::CONFLICT))
+}
+
+/// Both in one request: the last call counts.
+async fn choose_language_then_forget(Params(tag): Params<String>) -> laravel::Result<&'static str> {
+    choose_language(Params(tag)).await?;
+
+    Ok(forget_language().await)
+}
+
+async fn forget_language_then_choose(Params(tag): Params<String>) -> laravel::Result<&'static str> {
+    forget_language().await;
+
+    choose_language(Params(tag)).await
+}
+
 fn create() -> Application {
     configure().create()
+}
+
+/// Sessions on a path of their own, as an application under `/app` keeps them.
+fn create_with_sessions_elsewhere() -> Application {
+    configure().with_envs([("SESSION_PATH", "/app")]).create()
 }
 
 /// The same application without this package, to compare with what the framework does itself.
@@ -350,6 +387,65 @@ async fn the_cookie_keeps_only_a_locale_the_application_speaks(app: Application)
 
     assert_eq!(regional.cookie("locale").as_deref(), Some("de"));
     assert_eq!(locale_cookies(&unspoken), Vec::<String>::new());
+}
+
+#[laravel::test(app = create)]
+async fn a_forgotten_language_removes_the_cookie_where_it_was_set(app: Application) {
+    let chosen = app.post("/language/de").await;
+
+    let forgotten = app.delete("/language").with_cookies_from(&chosen).await;
+
+    forgotten.assert_ok();
+    let cookies = locale_cookies(&forgotten);
+    let [cookie] = cookies.as_slice() else {
+        panic!("one locale cookie: {cookies:?}");
+    };
+    assert!(cookie.starts_with("locale=;"), "{cookie}");
+    for attribute in ["Path=/", "Max-Age=0"] {
+        assert!(cookie.contains(attribute), "{attribute} in {cookie}");
+    }
+    app.get("/").header("accept-language", "en").await.assert_see("en");
+}
+
+#[laravel::test(app = create)]
+async fn forgetting_keeps_the_cookie_when_the_page_failed_or_there_is_none(app: Application) {
+    let chosen = app.post("/language/de").await;
+
+    let failed = app.delete("/language/then-fail").with_cookies_from(&chosen).await;
+    let without = app.delete("/language").await;
+
+    failed.assert_status(409);
+    assert_eq!(locale_cookies(&failed), Vec::<String>::new());
+    assert_eq!(locale_cookies(&without), Vec::<String>::new());
+}
+
+#[laravel::test(app = create_with_sessions_elsewhere)]
+async fn the_cookie_is_set_and_removed_on_the_root_whatever_the_session_path(app: Application) {
+    let chosen = app.post("/language/de").await;
+    let forgotten = app.delete("/language").with_cookies_from(&chosen).await;
+
+    for response in [&chosen, &forgotten] {
+        let cookies = locale_cookies(response);
+        let [cookie] = cookies.as_slice() else {
+            panic!("one locale cookie: {cookies:?}");
+        };
+        assert!(cookie.split("; ").any(|attribute| attribute == "Path=/"), "{cookie}");
+    }
+}
+
+#[laravel::test(app = create)]
+async fn of_choosing_and_forgetting_in_one_request_the_last_counts(app: Application) {
+    let kept = app.post("/language/de").await;
+
+    let forgotten = app.post("/language/de/then-forget").with_cookies_from(&kept).await;
+    let chosen = app.delete("/language/then-choose/de").await;
+
+    let removal = locale_cookies(&forgotten);
+    assert!(
+        matches!(removal.as_slice(), [cookie] if cookie.starts_with("locale=;")),
+        "{removal:?}"
+    );
+    assert_eq!(chosen.cookie("locale").as_deref(), Some("de"));
 }
 
 #[laravel::test(app = create)]

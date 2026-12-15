@@ -4,6 +4,37 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
 [Semantic Versioning](https://semver.org/).
 
+## 0.6.0 – 2026-12-15
+
+Inertia pages get the translations once by default, `with_locale` keeps to the languages the application offers, and
+`forget_locale` takes a visitor back to their browser's language.
+
+### Upgrading
+
+`translations_once` is on by default: let the language menu call `router.flushAll()` after the language changed, or
+turn the setting off. `Scope::with_locale` matches the locale against the ones the application offers, and one it
+doesn't offer leaves the scope as it is, where before the request ran in it without texts of its own.
+[UPGRADE.md](UPGRADE.md) has the details.
+
+### Added
+
+- `forget_locale`: removes the cookie `remember_locale` set, on the path it was set on, so the next request detects the
+  locale from the browser again. The last of the two that a request calls counts.
+
+### Changed
+
+- `LocalizationConfig::translations_once` defaults to `true`. A partial reload brings the translations only when it
+  asks for `translations`.
+- `Scope::with_locale` matches the locale against the supported ones as `negotiate` does: `de-AT` gives `de`, and a
+  locale the application doesn't offer switches nothing. A scope started with `Scope::new` alone takes it as it is.
+
+### Documentation
+
+- The README's examples and the remaining ones in the API docs compile as doctests (`no_run`) instead of being
+  ignored; `tests/readme.rs` checks that both READMEs show the code that compiles. The profile example no longer calls
+  `negotiate` itself.
+- The API docs of `with_locale` say which switch names `Content-Language` when several run: the last one to start.
+
 ## 0.5.3 – 2026-12-13
 
 ### Added
