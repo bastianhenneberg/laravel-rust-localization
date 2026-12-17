@@ -186,8 +186,11 @@ impl Translator {
     /// use laravel_rust_localization::{Catalog, Locale, Translator};
     ///
     /// let mut catalog = Catalog::new();
-    /// catalog.add_json(&Locale::parse("en")?, None, r#"{"roles": {"=0": "No roles", "one": ":count role", "other": ":count roles"}}"#)?;
-    /// catalog.add_json(&Locale::parse("pl")?, None, r#"{"roles": {"one": ":count rola", "few": ":count role", "many": ":count ról", "other": ":count roli"}}"#)?;
+    /// let english = r#"{"roles": {"=0": "No roles", "one": ":count role", "other": ":count roles"}}"#;
+    /// let polish = r#"{"roles": {"one": ":count rola", "few": ":count role", "many": ":count ról",
+    ///     "other": ":count roli"}}"#;
+    /// catalog.add_json(&Locale::parse("en")?, None, english)?;
+    /// catalog.add_json(&Locale::parse("pl")?, None, polish)?;
     /// let translator = Translator::builder().catalog(catalog).build();
     /// let (en, pl) = (Locale::parse("en")?, Locale::parse("pl")?);
     ///

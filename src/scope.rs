@@ -84,7 +84,8 @@ impl Scope {
     /// use laravel_rust_localization::{Locale, Scope, Translator};
     ///
     /// # fn main() -> Result<(), laravel_rust_localization::LocalizationError> {
-    /// let scope = Scope::new(Translator::builder().build(), Locale::english()).with_supported([Locale::english(), Locale::parse("de")?]);
+    /// let scope = Scope::new(Translator::builder().build(), Locale::english())
+    ///     .with_supported([Locale::english(), Locale::parse("de")?]);
     ///
     /// let austrian = scope.clone().with_locale(Locale::parse("de-AT")?);
     /// let french = scope.with_locale(Locale::parse("fr")?);

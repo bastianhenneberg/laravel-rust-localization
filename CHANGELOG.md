@@ -4,6 +4,13 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
 [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Changed
+
+- The examples of `Scope::with_locale` and `Translator::choice` keep to 120 characters a line, like the rest of the
+  code.
+
 ## 0.7.0 – 2026-12-17
 
 The package runs on `laravel-rust` 0.4, which closes several request and WebSocket memory amplification paths.
