@@ -1,6 +1,6 @@
 [package]
 name = "laravel-rust-localization"
-version = "0.6.0"
+version = "0.7.0"
 edition = "2024"
 rust-version = "1.99"
 description = "Translations, locale detection and translated validation messages for Laravel for Rust applications."
@@ -39,7 +39,7 @@ icu_decimal = { version = "2", features = ["alloc"] }
 # Already a dependency of the two above. Its `sync` feature makes their data shareable between threads, so the
 # translator, which every request shares, can keep the plural rules it built.
 icu_provider = { version = "2", default-features = false, features = ["sync"] }
-laravel-rust = { version = "0.3.0", default-features = false }
+laravel-rust = { version = "0.4.0", default-features = false }
 # These three come with the framework already: serde to read and write a locale, serde_json to read the `lang/*.json`
 # files, tokio's task-local value for the language of the request being served.
 serde = "1"
@@ -57,7 +57,7 @@ workspace = true
 
 [dev-dependencies]
 # The README's examples have a user model, which needs the framework's models and a database driver for them.
-laravel-rust = { version = "0.3.0", default-features = false, features = ["database-postgres"] }
+laravel-rust = { version = "0.4.0", default-features = false, features = ["database-postgres"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "sync", "time"] }
 
 # Lint set of the Pragmatic Rust Guidelines (M-STATIC-VERIFICATION), plus the rules of AGENTS.md.

@@ -209,9 +209,9 @@ struct EveryRule {
     max_items: Vec<String>,
     #[validate(distinct)]
     distinct: Vec<String>,
-    #[validate(contains("editor"))]
+    #[validate(contains(["editor"]))]
     contains: Vec<String>,
-    #[validate(doesnt_contain("admin"))]
+    #[validate(doesnt_contain(["admin"]))]
     doesnt_contain: Vec<String>,
     #[validate(allowed_keys("name"))]
     allowed_keys: HashMap<String, String>,

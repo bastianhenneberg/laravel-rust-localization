@@ -2,6 +2,12 @@
 
 English: [UPGRADE.md](UPGRADE.md).
 
+## Von 0.6 auf 0.7
+
+Hebe die Anwendung zuerst auf laravel-rust 0.4, wie dessen `docs/upgrade.md` es beschreibt, und diese Abhängigkeit im
+selben Schritt auf `0.7`: Eine Anwendung auf laravel-rust 0.4 kann kein Paket für 0.3 nutzen. Die Übersetzungsdateien,
+die Funktionen und die Validierungsmeldungen des Frameworks, die das Paket übersetzt, bleiben gleich.
+
 ## Von 0.5 auf 0.6
 
 - **`translations_once` ist standardmäßig an.** Inertia-Seiten bekommen die Übersetzungen einmal je Sprache und

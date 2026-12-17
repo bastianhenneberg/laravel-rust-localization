@@ -28,12 +28,12 @@ assert_eq!(translator.translate(&german, "greeting", [("name", "Ada")]), "Hallo,
 
 ## Herkunft
 
-Dieses Paket begann als Kopie von [`laravel-localization`](https://github.com/RanaMoizHaider/laravel-localization) 0.1.0 von Moiz Haider, veröffentlicht unter der MIT-Lizenz, deren Hinweis in `LICENSE` erhalten ist. Gegenüber dem Original läuft es auf `laravel-rust` 0.3, lässt übersetzte Routen weg und bringt Validierungsmeldungen nur auf Englisch und Deutsch mit. Siehe `CHANGELOG.md`.
+Dieses Paket begann als Kopie von [`laravel-localization`](https://github.com/RanaMoizHaider/laravel-localization) 0.1.0 von Moiz Haider, veröffentlicht unter der MIT-Lizenz, deren Hinweis in `LICENSE` erhalten ist. Gegenüber dem Original läuft es auf `laravel-rust` 0.4, lässt übersetzte Routen weg und bringt Validierungsmeldungen nur auf Englisch und Deutsch mit. Siehe `CHANGELOG.md`.
 
 ## Voraussetzungen
 
 - Rust 1.99 oder neuer
-- `laravel-rust` 0.3
+- `laravel-rust` 0.4
 - Keine Datenbank: Übersetzungen liegen in Dateien.
 
 | Feature | Standard | Was es tut |
@@ -502,7 +502,7 @@ Ein Wert in der Umgebung, der keine Sprache ist, etwa `APP_LOCALE=nope!`, oder e
 
 - **Keine Datums- oder Währungsformate.** Nur `:count` wird geschrieben, wie die Sprache Zahlen schreibt; andere Platzhalter nehmen, was sie bekommen. Pluralnachrichten sind Grundzahlen („3 Rollen“); Ordnungszahlen („3.“) und Bereiche („1–3 Rollen“) werden nicht unterstützt.
 - **Keine übersetzten Routen.** Die Sprache kommt aus Query, Cookie oder Browser, nie aus dem URL-Pfad.
-- **Die Übersetzung der Validierung hängt am Wortlaut des Frameworks.** Sie erkennt die englischen Meldungen von `laravel-rust` 0.3. Ein neueres Framework, das eine Meldung umformuliert, braucht hier ein passendes Update. Die Tests des Pakets lassen das Framework jede Meldung schreiben, die es kann, und schlagen fehl, wenn eine nicht erkannt wird; eine Umformulierung fällt also vor einem Release auf, nicht in deiner Anwendung. Nur die Regeln, die eine Datenbank, einen angemeldeten Benutzer oder eine hochgeladene Datei brauchen (`unique`, `current_password`, `file`, `image`, `mimes`, `extensions`, `min_kilobytes`, `max_kilobytes`), werden allein über ihren Wortlaut verglichen.
+- **Die Übersetzung der Validierung hängt am Wortlaut des Frameworks.** Sie erkennt die englischen Meldungen von `laravel-rust` 0.4. Ein neueres Framework, das eine Meldung umformuliert, braucht hier ein passendes Update. Die Tests des Pakets lassen das Framework jede Meldung schreiben, die es kann, und schlagen fehl, wenn eine nicht erkannt wird; eine Umformulierung fällt also vor einem Release auf, nicht in deiner Anwendung. Nur die Regeln, die eine Datenbank, einen angemeldeten Benutzer oder eine hochgeladene Datei brauchen (`unique`, `current_password`, `file`, `image`, `mimes`, `extensions`, `min_kilobytes`, `max_kilobytes`), werden allein über ihren Wortlaut verglichen.
 
 ## Entwickeln
 

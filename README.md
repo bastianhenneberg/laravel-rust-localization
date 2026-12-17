@@ -28,12 +28,12 @@ assert_eq!(translator.translate(&german, "greeting", [("name", "Ada")]), "Hallo,
 
 ## Origin
 
-This package started as a copy of [`laravel-localization`](https://github.com/RanaMoizHaider/laravel-localization) 0.1.0 by Moiz Haider, released under the MIT License, whose notice is kept in `LICENSE`. Compared with the original it runs on `laravel-rust` 0.3, leaves out translated routes, and bundles validation messages in English and German only. See `CHANGELOG.md`.
+This package started as a copy of [`laravel-localization`](https://github.com/RanaMoizHaider/laravel-localization) 0.1.0 by Moiz Haider, released under the MIT License, whose notice is kept in `LICENSE`. Compared with the original it runs on `laravel-rust` 0.4, leaves out translated routes, and bundles validation messages in English and German only. See `CHANGELOG.md`.
 
 ## Requirements
 
 - Rust 1.99 or newer
-- `laravel-rust` 0.3
+- `laravel-rust` 0.4
 - No database: translations live in files.
 
 | Feature | Default | What it does |
@@ -501,7 +501,7 @@ Translating never fails: a missing key returns the key. Errors come from the edg
 
 - **No date or currency formatting.** Only `:count` is written as the language writes numbers; other placeholders take what they are given. Plural messages are cardinal ("3 roles"); ordinals ("3rd") and ranges ("1–3 roles") are not supported.
 - **No translated routes.** The locale comes from the query, a cookie or the browser, never from the URL path.
-- **Validation translation depends on the framework's wording.** It recognizes the English messages of `laravel-rust` 0.3. A newer framework that rewords a message needs a matching update here. The package's tests make the framework write every message it can and fail when one isn't recognized, so a rewording shows up before a release, not in your application. Only the rules that need a database, a signed-in user or an uploaded file (`unique`, `current_password`, `file`, `image`, `mimes`, `extensions`, `min_kilobytes`, `max_kilobytes`) are compared with their wording alone.
+- **Validation translation depends on the framework's wording.** It recognizes the English messages of `laravel-rust` 0.4. A newer framework that rewords a message needs a matching update here. The package's tests make the framework write every message it can and fail when one isn't recognized, so a rewording shows up before a release, not in your application. Only the rules that need a database, a signed-in user or an uploaded file (`unique`, `current_password`, `file`, `image`, `mimes`, `extensions`, `min_kilobytes`, `max_kilobytes`) are compared with their wording alone.
 
 ## Developing
 

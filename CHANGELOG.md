@@ -4,6 +4,21 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
 [Semantic Versioning](https://semver.org/).
 
+## 0.7.0 – 2026-12-17
+
+The package runs on `laravel-rust` 0.4, which closes several request and WebSocket memory amplification paths.
+
+### Upgrading
+
+This release requires laravel-rust 0.4. Upgrade the application to laravel-rust 0.4 first and raise this dependency to
+`0.7` in the same step: an application on laravel-rust 0.4 can't use a package built for 0.3. The translation files,
+the functions and the translated validation messages stay the same. [UPGRADE.md](UPGRADE.md) has the details.
+
+### Changed
+
+- Requires `laravel-rust` 0.4. Its validation messages are the ones 0.3 wrote, so every one of them is still
+  recognized and translated.
+
 ## 0.6.0 – 2026-12-15
 
 Inertia pages get the translations once by default, `with_locale` keeps to the languages the application offers, and

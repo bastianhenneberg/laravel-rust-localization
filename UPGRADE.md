@@ -2,6 +2,12 @@
 
 Deutsch: [UPGRADE.de.md](UPGRADE.de.md).
 
+## From 0.6 to 0.7
+
+Upgrade the application to laravel-rust 0.4 first, as its `docs/upgrade.md` describes, and raise this dependency to
+`0.7` in the same step: an application on laravel-rust 0.4 can't use a package built for 0.3. The translation files,
+the functions and the framework's validation messages, which the package translates, stay the same.
+
 ## From 0.5 to 0.6
 
 - **`translations_once` is on by default.** Inertia pages get the translations once for each locale and version of
