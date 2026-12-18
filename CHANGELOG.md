@@ -4,7 +4,17 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
 [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## 0.7.1 – 2026-12-18
+
+### Documentation
+
+- The README is short: what the package does, a quick start, what to do when Laravel for Rust ships translations and
+  its status, with a note at the top that this is a community package, not made by Laravel. The reference moved to the
+  guide on docs.rs (`docs/guide.md`, the crate documentation), whose examples compile as doctests and use `?` instead of
+  `unwrap`. UPGRADE.md links to the guide's sections.
+- The crate metadata links the documentation and says it is a community package.
+- The quick start first names what the package needs, with Laravel for Rust 0.4 and Rust 1.99, and its steps run in
+  the order shown.
 
 ### Changed
 
