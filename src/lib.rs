@@ -1,4 +1,20 @@
-#![cfg_attr(not(doctest), doc = include_str!("../README.md"))]
+//! Translations, locale detection and translated validation messages for Laravel for Rust applications.
+//!
+//! This is a community package. It is not made, maintained or endorsed by Laravel.
+//!
+//! Early and moving with Laravel for Rust (0.x). A minor version can break your code; every break is listed in the
+//! [CHANGELOG] with the steps to upgrade. Security fixes go to the latest minor version: report a vulnerability
+//! privately as described in [SECURITY.md].
+//!
+//! [CHANGELOG]: https://github.com/bastianhenneberg/laravel-rust-localization/blob/main/CHANGELOG.md
+//! [SECURITY.md]: https://github.com/bastianhenneberg/laravel-rust-localization/blob/main/SECURITY.md
+//!
+//! Each folder under `lang/` with translation files is a language your application offers. Visitors get the one their
+//! browser asks for, otherwise the default: English, or the language you set in `APP_LOCALE`.
+//!
+//! The sections below set the package up step by step and then say what it does, in detail.
+//!
+#![doc = include_str!("../docs/guide.md")]
 #![cfg_attr(docsrs, feature(doc_cfg))]
 
 mod catalog;
@@ -34,5 +50,5 @@ pub use translator::{Translator, TranslatorBuilder};
 pub use validation::ValidationTranslator;
 
 #[doc = include_str!("../docs/readme-examples.md")]
-#[cfg(all(doctest, feature = "inertia"))]
+#[cfg(doctest)]
 struct ReadmeExamples;

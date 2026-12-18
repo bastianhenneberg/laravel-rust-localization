@@ -81,7 +81,8 @@ pub struct LocalizationConfig {
     /// version of the texts, instead of on every visit. Defaults to `true`. Let the application's language
     /// menu flush Inertia's prefetch cache after the language changed: a page prefetched before the change comes
     /// in the old language otherwise, and without any translations when the prefetch is answered only after
-    /// the change. The README has the line. Turn it off for a language menu that can't flush.
+    /// the change. The guide, under "Translations once", has the line. Turn it off for a language menu that can't
+    /// flush.
     #[section(default = true)]
     pub translations_once: bool,
 }

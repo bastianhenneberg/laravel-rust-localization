@@ -3,13 +3,14 @@ name = "laravel-rust-localization"
 version = "0.7.0"
 edition = "2024"
 rust-version = "1.99"
-description = "Translations, locale detection and translated validation messages for Laravel for Rust applications."
+description = "Translations, locale detection and translated validation messages for Laravel for Rust applications. Community package, not by Laravel."
 license = "MIT"
 repository = "https://github.com/bastianhenneberg/laravel-rust-localization"
+documentation = "https://docs.rs/laravel-rust-localization"
 readme = "README.md"
 keywords = ["laravel", "i18n", "localization", "translation", "locale"]
 categories = ["internationalization", "localization", "web-programming"]
-include = ["/src/**", "/resources/lang/**", "/Cargo.toml", "/README.md", "/docs/**", "/LICENSE", "/CHANGELOG.md", "/UPGRADE.md"]
+include = ["/src/**", "/resources/lang/**", "/Cargo.toml", "/README.md", "/docs/guide.md", "/docs/readme-examples.md", "/docs/doctests/**", "/LICENSE", "/CHANGELOG.md", "/UPGRADE.md"]
 
 [package.metadata.docs.rs]
 all-features = true

@@ -12,7 +12,7 @@ die Funktionen und die Validierungsmeldungen des Frameworks, die das Paket über
 
 - **`translations_once` ist standardmäßig an.** Inertia-Seiten bekommen die Übersetzungen einmal je Sprache und
   Version der Texte. Lass das Sprachmenü nach dem Wechsel der Sprache den Prefetch-Cache von Inertia leeren, wie
-  [Übersetzungen einmal](README.de.md#übersetzungen-einmal) zeigt:
+  [Translations once](https://docs.rs/laravel-rust-localization/latest/laravel_rust_localization/#translations-once) zeigt:
 
   ```tsx
   <Form action={updateLocale()} onSuccess={() => router.flushAll()}>
@@ -31,7 +31,7 @@ die Funktionen und die Validierungsmeldungen des Frameworks, die das Paket über
 - **`?lang=` setzt kein Cookie mehr.** Eine Sprache im Query-Parameter gilt nur für ihre eigene Anfrage, damit ein
   Link von anderswo die Sprache eines Besuchers nicht dauerhaft ändert. Wo Besucher eine Sprache wählen, ruft der
   Handler `remember_locale(&locale)` auf: Die Middleware antwortet dann mit dem Cookie, wie bisher nach `?lang=`.
-  Siehe [Die Wahl eines Besuchers merken](README.de.md#die-wahl-eines-besuchers-merken). Das Feld `remember` entfällt;
+  Siehe [Keeping a visitor's choice](https://docs.rs/laravel-rust-localization/latest/laravel_rust_localization/#keeping-a-visitors-choice). Das Feld `remember` entfällt;
   Code, der `localization.remember = false` setzt, streicht die Zeile.
 - **`LocalizationConfig`, `Detected` und `Source` sind `#[non_exhaustive]`.** Einstellungen und Quellen können in einer
   Minor-Version dazukommen. Ändere die Felder der Konfiguration, die `with_localization_config` dir gibt, oder die von
@@ -40,7 +40,7 @@ die Funktionen und die Validierungsmeldungen des Frameworks, die das Paket über
 
 ## Von 0.3 auf 0.4
 
-Für eine Anwendung, die keinen Textsatz nennt, ändert sich nichts. Die Konfiguration hat ein neues Feld, `sets`: Code, der eine `LocalizationConfig` mit allen Feldern ausgeschrieben baut, ergänzt `sets: Vec::new()`, und einer mit `..LocalizationConfig::default()` braucht keine Änderung. Um die Texte eines Teils, den ein Build weglassen kann, getrennt zu halten, siehe [Textsätze](README.de.md#textsätze).
+Für eine Anwendung, die keinen Textsatz nennt, ändert sich nichts. Die Konfiguration hat ein neues Feld, `sets`: Code, der eine `LocalizationConfig` mit allen Feldern ausgeschrieben baut, ergänzt `sets: Vec::new()`, und einer mit `..LocalizationConfig::default()` braucht keine Änderung. Um die Texte eines Teils, den ein Build weglassen kann, getrennt zu halten, siehe [Text sets](https://docs.rs/laravel-rust-localization/latest/laravel_rust_localization/#text-sets).
 
 ## Von 0.2 auf 0.3
 
