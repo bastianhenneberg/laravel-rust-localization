@@ -27,7 +27,7 @@ type Layer = HashMap<Locale, HashMap<String, Message>>;
 ///
 /// ```text
 /// lang/
-///   en.json                 {"Welcome": "Welcome", "nav": {"home": "Home"}}   keys: Welcome, nav.home
+///   en.json                 {"Welcome": "Welcome"}                             key: Welcome
 ///   en/
 ///     messages.json         {"greeting": "Hello, :name!"}                      key: messages.greeting
 ///     validation.json       {"required": "The :attribute field is required."}  key: validation.required
@@ -36,8 +36,9 @@ type Layer = HashMap<Locale, HashMap<String, Message>>;
 ///     messages.json
 /// ```
 ///
-/// `lang/en.json` holds keys as they are, and may nest groups, which become dotted keys.
-/// `lang/en/messages.json` holds the `messages` group, so its keys get a `messages.` prefix.
+/// `lang/en.json` holds keys as they are, with texts and plural messages only: Laravel for Rust reads that file itself
+/// and refuses to start on a group in it. `lang/en/messages.json` holds the `messages` group, so its keys get a
+/// `messages.` prefix, and may nest groups, which become dotted keys.
 ///
 /// # Plural messages
 ///
@@ -170,6 +171,9 @@ impl Catalog {
             for (path, group) in files {
                 let Some(bytes) = embedded.get(&path) else { continue };
                 let value = parse_bytes(bytes, Path::new(&path))?;
+                if group.is_none() {
+                    refuse_groups(&value, &locale, Path::new(&path))?;
+                }
                 flatten_into(&mut layer, &locale, group, &value, Path::new(&path))?;
             }
         }
@@ -310,8 +314,33 @@ fn load_file(layer: &mut Layer, locale: &Locale, group: Option<&str>, path: &Pat
     }
     let bytes = fs::read(path).map_err(io)?;
     let value = parse_bytes(&bytes, path)?;
+    if group.is_none() {
+        refuse_groups(&value, locale, path)?;
+    }
 
     flatten_into(layer, locale, group, &value, path)
+}
+
+/// Refuses a group in a `<locale>.json`, a file Laravel for Rust reads itself and allows only texts and plural
+/// messages in. It would stop the application at startup with a plural form named after the group's first key, so
+/// this names the group and where it goes instead.
+fn refuse_groups(value: &Value, locale: &Locale, path: &Path) -> Result<()> {
+    let Value::Object(root) = value else { return Ok(()) };
+    let group = root.iter().find(|(_, value)| match value {
+        Value::Object(object) => Plural::read(object, locale).is_none(),
+        _ => false,
+    });
+    match group {
+        Some((name, _)) => Err(LocalizationError::InvalidFile {
+            path: path.to_owned(),
+            message: format!(
+                "`{name}` is a group, which a `<locale>.json` can't hold: Laravel for Rust reads that file itself and \
+                 allows only texts and plural messages in it. Move the group to `{}/{name}.json`",
+                locale.tag()
+            ),
+        }),
+        None => Ok(()),
+    }
 }
 
 fn parse_bytes(bytes: &[u8], path: &Path) -> Result<Value> {

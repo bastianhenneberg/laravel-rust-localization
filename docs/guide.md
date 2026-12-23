@@ -1,7 +1,7 @@
 # Requirements
 
 - Rust 1.99 or newer
-- `laravel-rust` 0.4
+- `laravel-rust` 0.5
 - No database: translations live in files.
 
 | Feature | Default | What it does |
@@ -114,18 +114,22 @@ languages there are, and every request gets one of them.
 
 ```text
 lang/
-  en.json                 {"Welcome": "Welcome", "nav": {"home": "Home"}}    keys: Welcome, nav.home
+  en.json                 {"Welcome": "Welcome"}                              key:  Welcome
   en/
+    nav.json              {"home": "Home"}                                    key:  nav.home
     messages.json         {"greeting": "Hello, :name!"}                       key:  messages.greeting
     validation.json       {"attributes": {"email": "email address"}}          key:  validation.attributes.email
   de.json
   de/messages.json
 ```
 
-- **`lang/<locale>.json`** holds keys as they are. Nested objects become dotted keys, so `{"nav": {"home": "Home"}}` is
-  `nav.home`. A key can also be a whole sentence: `{"Welcome to our site": "Willkommen auf unserer Seite"}`.
+- **`lang/<locale>.json`** holds keys as they are, such as a whole sentence:
+  `{"Welcome to our site": "Willkommen auf unserer Seite"}`. Laravel for Rust reads this file itself for `lang::get!`,
+  so it holds only texts and [plural messages](#plural-messages), and a group in it is refused at startup with the
+  file and the group named.
 - **`lang/<locale>/<group>.json`** is a group: its keys get the group's name as a prefix, as `lang/en/messages.json`
-  does for `messages.`.
+  does for `messages.`. Nested objects in it become dotted keys, so `{"menu": {"home": "Home"}}` in
+  `lang/en/nav.json` is `nav.menu.home`.
 - A locale may be written `pt-BR` or `pt_BR`. A folder or file that isn't a locale is skipped, and a missing `lang`
   directory is fine.
 - A folder is a locale only when it holds a translation file. An empty folder, one with only other files, and a hidden
@@ -635,7 +639,7 @@ implements `std::error::Error`:
   supported.
 - **No translated routes.** The locale comes from the query, a cookie or the browser, never from the URL path.
 - **Validation translation depends on the framework's wording.** It recognizes the English messages of `laravel-rust`
-  0.4. A newer framework that rewords a message needs a matching update here. The package's tests make the framework
+  0.5. A newer framework that rewords a message needs a matching update here. The package's tests make the framework
   write every message it can and fail when one isn't recognized, so a rewording shows up before a release, not in your
   application. Only the rules that need a database, a signed-in user or an uploaded file (`unique`, `current_password`,
   `file`, `image`, `mimes`, `extensions`, `min_kilobytes`, `max_kilobytes`) are compared with their wording alone.

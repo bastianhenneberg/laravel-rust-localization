@@ -28,7 +28,7 @@ Keine Datenbank.
 
 ## Schnellstart
 
-Laravel for Rust 0.4 · Rust 1.99. Du brauchst keine Datenbank: Übersetzungen liegen in Dateien.
+Laravel for Rust 0.5 · Rust 1.99. Du brauchst keine Datenbank: Übersetzungen liegen in Dateien.
 
 ```sh
 cargo add laravel-rust-localization
@@ -60,22 +60,19 @@ In einer Anfrage nutzt `trans` die Sprache des Besuchers. Die
 [Anleitung auf docs.rs](https://docs.rs/laravel-rust-localization) (auf Englisch) behandelt Übersetzungsdateien,
 Pluralformen, Erkennung, Validierungsmeldungen, Views, Inertia und die Konfiguration.
 
-## Falls Laravel for Rust Übersetzungen mitbringt
+## Die Übersetzungen von Laravel for Rust
 
-Laravel for Rust 0.4 hat keine Übersetzungen. Ein Prototyp liegt als Entwurf eines Pull Requests vor,
-[laravel/rust-framework#309 „JSON translations“](https://github.com/laravel/rust-framework/pull/309): eine JSON-Datei
-je Sprache, mit dem englischen Text als Schlüssel, eine Sprache je Anfrage, und Validierungsmeldungen über dieselben
-Schlüssel übersetzt. Pluralformen hat er noch nicht. Er kann sich ändern, bevor er übernommen wird.
-
-Sobald eine Version ihn enthält, kannst du dort umsteigen, wo er abdeckt, was du nutzt: Flache Schlüssel in
-`lang/<locale>.json`, ohne verschachtelte Objekte und Pluralformen, behalten ihre Dateien, die Aufrufe werden die des
-Frameworks, die Validierungsübersetzung des Frameworks ersetzt die dieses Pakets, und Gruppen
-(`lang/<locale>/<group>.json`) werden zu eigenen Schlüsseln. Eine Version dieses Pakets für dieses Release würde die
-Schritte in [UPGRADE.de.md](UPGRADE.de.md) nennen.
+Laravel for Rust 0.5 bringt [eigene Übersetzungen](https://github.com/laravel/rust-framework/blob/0.x/docs/localization.md)
+mit: eine `lang/<locale>.json` je Sprache mit dem englischen Text als Schlüssel, `lang::get!` und `lang::choice!` mit
+Pluralformen, eine Sprache je Anfrage über `lang::set_locale` und die eigenen Meldungen übersetzt. Es liest
+`lang/<locale>.json` beim Start der Anwendung selbst, deshalb erlaubt dieses Paket dort nur Texte und Pluralformen;
+Gruppen gehören nach `lang/<locale>/<group>.json`, das das Framework nicht anfasst. Die Sprache, die dieses Paket
+erkennt, ist seine eigene: Es ruft `lang::set_locale` nicht auf, `lang::get!` bleibt also bei `APP_LOCALE`, solange die
+Anwendung sie nicht setzt.
 
 Dieses Paket begann als Kopie von [`laravel-localization`](https://github.com/RanaMoizHaider/laravel-localization)
 0.1.0 von Moiz Haider, unter der MIT-Lizenz, deren Hinweis in [LICENSE](LICENSE) erhalten ist. Es läuft auf
-`laravel-rust` 0.4, lässt übersetzte Routen weg und bringt Validierungsmeldungen nur auf Englisch und Deutsch mit.
+`laravel-rust` 0.5, lässt übersetzte Routen weg und bringt Validierungsmeldungen nur auf Englisch und Deutsch mit.
 
 ## Stand
 

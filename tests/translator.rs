@@ -22,11 +22,12 @@ fn loads_files_and_groups_from_a_directory() {
     let translator = fixtures();
     let en = locale("en");
 
-    // lang/en.json: keys as they are, with nested groups dotted.
+    // lang/en.json: keys as they are.
     assert_eq!(
         translator.translate(&en, "Welcome to our site", ()),
         "Welcome to our site"
     );
+    // lang/en/nav.json: the `nav` group.
     assert_eq!(translator.translate(&en, "nav.home", ()), "Home");
     // lang/en/messages.json: the `messages` group.
     assert_eq!(
@@ -303,4 +304,35 @@ fn only_a_folder_with_a_translation_file_is_a_locale() {
         ["en", "it"],
         "an empty folder, one without JSON and a hidden one are not locales"
     );
+}
+
+#[test]
+fn a_locales_own_file_holds_texts_and_plural_messages_but_no_group() {
+    let lang = std::env::temp_dir().join(format!("laravel-rust-localization-flat-{}", std::process::id()));
+    let write = |contents: &str| {
+        std::fs::create_dir_all(&lang).unwrap();
+        std::fs::write(lang.join("en.json"), contents).unwrap();
+    };
+    let load = || {
+        Catalog::new()
+            .add_directory(&lang)
+            .map(|_| ())
+            .map_err(|error| error.to_string())
+    };
+
+    write(r#"{"Welcome": "Welcome", "roles": {"one": ":count role", "other": ":count roles"}}"#);
+    let plural = load();
+    write(r#"{"Welcome": "Welcome", "nav": {"home": "Home"}}"#);
+    let group = load();
+    std::fs::remove_dir_all(&lang).unwrap();
+
+    assert_eq!(
+        plural,
+        Ok(()),
+        "a text and a plural message are what the framework reads too"
+    );
+    let error = group.expect_err("a group in lang/en.json stops the framework at startup");
+    assert!(error.contains("en.json"), "{error}");
+    assert!(error.contains("`nav` is a group"), "{error}");
+    assert!(error.contains("`en/nav.json`"), "{error}");
 }

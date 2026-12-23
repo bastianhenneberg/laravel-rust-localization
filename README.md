@@ -29,7 +29,7 @@ No database.
 
 ## Quick start
 
-Laravel for Rust 0.4 · Rust 1.99. You need no database: translations live in files.
+Laravel for Rust 0.5 · Rust 1.99. You need no database: translations live in files.
 
 ```sh
 cargo add laravel-rust-localization
@@ -60,21 +60,18 @@ let greeting = trans_with("messages.greeting", [("name", user.name.as_str())]);
 Inside a request, `trans` uses the visitor's language. The [guide on docs.rs](https://docs.rs/laravel-rust-localization)
 covers translation files, plural messages, detection, validation messages, views, Inertia and the configuration.
 
-## If Laravel for Rust ships translations
+## Laravel for Rust's own translations
 
-Laravel for Rust 0.4 has no translations. A prototype is open as a draft pull request,
-[laravel/rust-framework#309 “JSON translations”](https://github.com/laravel/rust-framework/pull/309): one JSON file
-per language, keyed by the English text, a locale per request, and validation messages translated through the same
-keys. It has no plural messages yet. It may change before it is merged.
-
-Once a release has it, you can move where it covers what you use: flat keys in `lang/<locale>.json`, without nested
-objects or plural messages, keep their files while the calls become the framework's, the framework's validation
-translation replaces this package's, and groups (`lang/<locale>/<group>.json`) become keys of their own. A version of
-this package for that release would list the steps in [UPGRADE.md](UPGRADE.md).
+Laravel for Rust 0.5 brings [translations of its own](https://github.com/laravel/rust-framework/blob/0.x/docs/localization.md):
+one `lang/<locale>.json` per language keyed by the English text, `lang::get!` and `lang::choice!` with plural forms,
+a locale per request through `lang::set_locale`, and its own messages translated. It reads `lang/<locale>.json` itself
+when the application starts, so this package allows only texts and plural messages there; groups belong in
+`lang/<locale>/<group>.json`, which the framework leaves alone. The locale this package detects is its own: it doesn't
+call `lang::set_locale`, so `lang::get!` keeps `APP_LOCALE` unless the application sets it.
 
 This package started as a copy of [`laravel-localization`](https://github.com/RanaMoizHaider/laravel-localization)
 0.1.0 by Moiz Haider, under the MIT License, whose notice is kept in [LICENSE](LICENSE). It runs on `laravel-rust`
-0.4, leaves out translated routes and bundles validation messages in English and German only.
+0.5, leaves out translated routes and bundles validation messages in English and German only.
 
 ## Status
 

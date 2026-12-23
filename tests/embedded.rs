@@ -17,11 +17,16 @@ fn embedded() -> laravel::embed::Embedded {
 fn loads_a_locales_file_and_its_groups_from_embedded_files() {
     let mut catalog = Catalog::new();
     catalog
-        .add_embedded(embedded(), &["en", "fr"], &["messages", "pages"])
+        .add_embedded(embedded(), &["en", "fr"], &["messages", "nav", "pages"])
         .unwrap();
     let translator = Translator::builder().catalog(catalog).build();
 
-    // lang/en.json
+    // lang/fr.json
+    assert_eq!(
+        translator.translate(&locale("fr"), "Welcome to our site", ()),
+        "Bienvenue sur notre site"
+    );
+    // lang/en/nav.json and lang/fr/nav.json
     assert_eq!(translator.translate(&locale("en"), "nav.home", ()), "Home");
     assert_eq!(translator.translate(&locale("fr"), "nav.home", ()), "Accueil");
     // lang/en/messages.json and lang/fr/messages.json: the `messages` group.
@@ -40,7 +45,7 @@ fn loads_a_locales_file_and_its_groups_from_embedded_files() {
 #[test]
 fn only_the_named_locales_and_groups_are_read() {
     let mut catalog = Catalog::new();
-    catalog.add_embedded(embedded(), &["en"], &["messages"]).unwrap();
+    catalog.add_embedded(embedded(), &["en"], &["messages", "nav"]).unwrap();
     let translator = Translator::builder().catalog(catalog).build();
 
     assert_eq!(translator.locales().iter().map(Locale::tag).collect::<Vec<_>>(), ["en"]);
@@ -94,4 +99,15 @@ fn an_embedded_layer_sits_under_the_one_added_after_it() {
         "Goodbye, Ada.",
         "the package's other keys stay"
     );
+}
+
+#[test]
+fn a_group_in_an_embedded_locales_own_file_is_refused() {
+    let mut catalog = Catalog::new();
+    let error = catalog
+        .add_embedded(laravel::embed!("tests/fixtures/flat-group"), &["en"], &[])
+        .map(|_| ())
+        .expect_err("lang/en.json may not hold a group");
+
+    assert!(error.to_string().contains("`nav` is a group"), "{error}");
 }
