@@ -4,6 +4,28 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
 [Semantic Versioning](https://semver.org/).
 
+## 0.8.0 – 2026-12-23
+
+The package runs on `laravel-rust` 0.5, which reads `lang/<locale>.json` itself.
+
+### Upgrading
+
+This release requires laravel-rust 0.5. Upgrade the application to laravel-rust 0.5 first, as its `docs/upgrade.md`
+describes, and raise this dependency to `0.8` in the same step: an application on laravel-rust 0.5 can't use a package
+built for 0.4. If a `lang/<locale>.json` nests a group, such as `{"nav": {"home": "Home"}}`, move the group to
+`lang/<locale>/nav.json` as `{"home": "Home"}`: the key stays `nav.home`. See [UPGRADE.md](UPGRADE.md).
+
+### Changed
+
+- A group in `lang/<locale>.json` is refused when the translations are loaded, with the file, the group and the file it
+  belongs in named. Laravel for Rust 0.5 reads that file at startup and takes every object in it for plural forms, so
+  the application would stop there with an unknown plural form named after the group's first key. Texts and plural
+  messages stay allowed in the file; groups in `lang/<locale>/<group>.json` are unchanged.
+
+### Documentation
+
+- The README says what Laravel for Rust's own translations cover, and that this package doesn't set their locale.
+
 ## 0.7.1 – 2026-12-18
 
 ### Documentation

@@ -2,6 +2,16 @@
 
 English: [UPGRADE.md](UPGRADE.md).
 
+## Von 0.7 auf 0.8
+
+Hebe die Anwendung zuerst auf laravel-rust 0.5, wie dessen `docs/upgrade.md` es beschreibt, und diese Abhängigkeit im
+selben Schritt auf `0.8`: Eine Anwendung auf laravel-rust 0.5 kann kein Paket für 0.4 nutzen.
+
+- **Eine `lang/<locale>.json` enthält keine Gruppen.** Laravel for Rust 0.5 liest diese Datei selbst und erlaubt darin
+  nur Texte und Pluralformen. Verschiebe jede Gruppe in eine eigene Datei: `{"nav": {"home": "Home"}}` in
+  `lang/en.json` wird `{"home": "Home"}` in `lang/en/nav.json`, der Schlüssel bleibt `nav.home`. Das Paket nennt jede
+  Gruppe, die es beim Laden der Übersetzungen noch findet. Dateien in `lang/<locale>/` bleiben, wie sie sind.
+
 ## Von 0.6 auf 0.7
 
 Hebe die Anwendung zuerst auf laravel-rust 0.4, wie dessen `docs/upgrade.md` es beschreibt, und diese Abhängigkeit im
