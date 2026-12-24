@@ -4,6 +4,22 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
 [Semantic Versioning](https://semver.org/).
 
+## 0.8.1 – 2026-12-24
+
+### Fixed
+
+- Laravel's own texts come in the visitor's language. The package now hands the locale it detects to
+  `laravel::lang::set_locale`, so `lang::get!`, validation messages the framework translates, the message of a failed
+  login and password reset mails no longer stay in `APP_LOCALE`. A language switched to with `Scope::with_locale` counts
+  for the framework too, and `in_locale_of` for the work it runs. Jobs dispatched by a request run in its language, as
+  the framework does for every request that sets one.
+
+### Known limits
+
+- Laravel keeps one language for a whole request. Where several `in_locale_of` of one request run at the same time in
+  tasks of their own (`laravel::task::spawn`), Laravel's own texts can come in the language of another one, also in the
+  rest of the request. `join!`, one after the other, and a job for each are right, and so are this package's own texts.
+
 ## 0.8.0 – 2026-12-23
 
 The package runs on `laravel-rust` 0.5, which reads `lang/<locale>.json` itself.
