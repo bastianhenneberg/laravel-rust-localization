@@ -1,0 +1,7 @@
+{
+    "title": "Contact",
+    "imprint": "Imprint",
+    "greeting": "Hello, :name!",
+    "menu": { "home": "Home" },
+    "roles": { "=0": "No roles", "one": ":count role", "other": ":count roles" }
+}

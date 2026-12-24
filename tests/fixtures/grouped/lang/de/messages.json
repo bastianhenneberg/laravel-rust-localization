@@ -1,0 +1,7 @@
+{
+    "title": "Kontakt",
+    "imprint": "Aus der Gruppe",
+    "greeting": "Hallo, :name!",
+    "menu": { "home": "Start" },
+    "roles": { "=0": "Keine Rollen", "one": ":count Rolle", "other": ":count Rollen" }
+}
