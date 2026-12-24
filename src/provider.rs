@@ -1,101 +1,28 @@
-use std::collections::BTreeSet;
-use std::path::{Path, PathBuf};
-
 use laravel::config::{Config, Env};
 use laravel::container::{Container, Registrar};
 use laravel::foundation::{ApplicationBuilder, ServiceProvider};
-use laravel::http::{IntoResponse, Json, Redirect, Request, Response, StatusCode};
-use laravel::validation::InvalidInput;
 
-use crate::catalog::{Catalog, set_folders};
 use crate::config::LocalizationConfig;
 use crate::detect::{DetectLocale, Detector};
 use crate::error::Result;
+use crate::files::{self, Translations};
+use crate::groups;
 use crate::locale::Locale;
-use crate::translator::Translator;
-use crate::validation::ValidationTranslator;
 
 /// What the provider found while it registered, so `boot` can refuse to start with a clear message.
 struct Problems(Vec<String>);
 
-/// Builds the translator and the locales an application offers from its configuration, see
-/// [`offered`]. The bundled validation messages don't add locales.
-pub(crate) fn build(config: &LocalizationConfig, base_path: &Path) -> Result<Built> {
-    let lang = if config.lang_path.is_relative() {
-        base_path.join(&config.lang_path)
-    } else {
-        config.lang_path.clone()
-    };
+/// How many texts the application still keeps in groups, for the reminder at startup.
+struct TextsInGroups(usize);
 
-    let mut application = Catalog::new();
-    application.add_directory(&lang)?;
-    let mut problems = Vec::new();
-    for set in &config.sets {
-        if let Some(problem) = set_problem(&lang, set)? {
-            problems.push(problem);
-            continue;
-        }
-        application.add_set(&lang, set)?;
-    }
-
-    let (supported, locale_problems) = offered(config, &application.locales());
-    problems.extend(locale_problems);
-
-    let mut catalog = if config.bundled_validation {
-        Catalog::bundled()?
-    } else {
-        Catalog::new()
-    };
-    catalog.append(application);
-    let translator = Translator::builder()
-        .catalog(catalog)
-        .default_locale(config.default_locale.clone())
-        .fallback_locale(config.fallback_locale.clone())
-        .build();
-
-    Ok(Built {
-        translator,
-        supported,
-        problems,
-    })
-}
-
-/// What is wrong with an included text set: a name that isn't a plain folder name, which could
-/// reach outside the translation directory, or a set no locale has, such as a misspelled one.
-fn set_problem(lang: &Path, set: &str) -> Result<Option<String>> {
-    let plain = !set.is_empty() && !set.starts_with('.') && !set.contains(['/', '\\']);
-    if !plain {
-        return Ok(Some(format!(
-            "the text set `{set}` is not a folder name, such as `notes`"
-        )));
-    }
-    if !lang.is_dir() || set_folders(lang, set)?.is_empty() {
-        return Ok(Some(format!(
-            "the text set `{set}` is included, but no `{}` has it",
-            lang.join("<locale>").join(set).display()
-        )));
-    }
-
-    Ok(None)
-}
-
-/// What the provider builds from the settings.
-pub(crate) struct Built {
-    pub(crate) translator: Translator,
-    pub(crate) supported: Vec<Locale>,
-    /// What is wrong with the settings, so the application refuses to start.
-    pub(crate) problems: Vec<String>,
-}
-
-/// The locales the application offers, and what is wrong with the settings that choose them.
+/// The locales an application offers, and what is wrong with the settings that choose them.
 ///
-/// Without a list, every locale with translations is offered, plus the default. A list narrows that
-/// down: each locale in it needs translations of its own, and the default has to be in it, so the
-/// settings can't quietly offer a language with no texts or one nobody listed.
-fn offered(config: &LocalizationConfig, translated: &BTreeSet<Locale>) -> (Vec<Locale>, Vec<String>) {
-    let default = &config.default_locale;
+/// Without a list, every locale with translations is offered, plus the default. A list narrows that down: each locale
+/// in it needs translations, and the default has to be in it, so the settings can't quietly offer a language with no
+/// texts or one nobody listed. English needs none: it is the language of the texts in the code.
+fn offered(config: &LocalizationConfig, default: &Locale, translated: &Translations) -> (Vec<Locale>, Vec<String>) {
     if config.supported.is_empty() {
-        let mut offered: Vec<Locale> = translated.iter().cloned().collect();
+        let mut offered: Vec<Locale> = translated.keys().cloned().collect();
         if !offered.contains(default) {
             offered.insert(0, default.clone());
         }
@@ -103,20 +30,14 @@ fn offered(config: &LocalizationConfig, translated: &BTreeSet<Locale>) -> (Vec<L
         return (offered, Vec::new());
     }
 
-    let listed = config.supported.iter().map(Locale::tag).collect::<Vec<_>>().join(",");
     let mut problems: Vec<String> = config
         .supported
         .iter()
-        .filter(|locale| !translated.contains(locale))
-        .map(|locale| {
-            format!(
-                "APP_LOCALES lists `{}`, but `{}` has no translations",
-                locale.tag(),
-                config.lang_path.join(locale.tag()).display()
-            )
-        })
+        .filter(|locale| !translated.contains_key(locale) && **locale != Locale::english())
+        .map(|locale| format!("APP_LOCALES lists `{0}`, but there is no `lang/{0}.json`", locale.tag()))
         .collect();
     if !config.supported.contains(default) {
+        let listed = config.supported.iter().map(Locale::tag).collect::<Vec<_>>().join(",");
         problems.push(format!(
             "APP_LOCALE={} is missing from APP_LOCALES={listed}",
             default.tag()
@@ -126,12 +47,12 @@ fn offered(config: &LocalizationConfig, translated: &BTreeSet<Locale>) -> (Vec<L
     (config.supported.clone(), problems)
 }
 
-/// Registers translations, locale detection, and localized validation messages.
+/// Registers locale detection, the German translation of Laravel's own messages, and what Inertia pages and views need
+/// to know about the language.
 ///
-/// It reads the `lang` directory, installs the [`DetectLocale`] middleware for every request,
-/// registers the [`Translator`] and [`Detector`] as services (take them as `Inject<Translator>`),
-/// and translates the framework's validation messages. With the `minijinja` feature it also adds
-/// the `t`, `t_choice`, `locale`, and `dir` functions to views.
+/// It installs the [`DetectLocale`] middleware for every request and registers the [`Detector`] as a service. The texts
+/// themselves are the framework's to read and translate, with `laravel::lang`. With the `minijinja` feature it also
+/// adds the `locale` and `dir` functions to views.
 ///
 /// Use [`LocalizationExt::with_localization`] to add it.
 #[derive(Debug)]
@@ -144,88 +65,80 @@ impl ServiceProvider for LocalizationServiceProvider {
 
     fn register(&self, app: &mut Registrar) {
         let config = app.config().section::<LocalizationConfig>().clone();
-        let base_path: PathBuf = app.config().app.base_path.clone();
+        let settings = &app.config().app;
+        let lang = settings.base_path.join("lang");
+        let mut problems = Vec::new();
+        let default = named("APP_LOCALE", &settings.locale, &mut problems);
+        #[cfg(feature = "inertia")]
+        let fallback = named("APP_FALLBACK_LOCALE", &settings.fallback_locale, &mut problems);
 
-        let Built {
-            translator,
-            supported,
-            problems,
-        } = build(&config, &base_path).unwrap_or_else(|error| Built {
-            translator: Translator::builder().build(),
-            supported: vec![config.default_locale.clone()],
-            problems: vec![error.to_string()],
-        });
-        let detector = Detector::new(&config, supported);
+        app.translations(laravel::embed!("lang"));
 
-        app.middleware()
-            .append(DetectLocale::new(translator.clone(), detector.clone(), &config));
-
-        if config.translate_validation {
-            let validation = ValidationTranslator::with_templates(translator.clone(), config.validation_templates);
-            let detector = detector.clone();
-            // The same rendering the framework gives invalid input, with the messages translated.
-            app.errors()
-                .render::<InvalidInput, Response>(move |errors, request, status| {
-                    translated_response(&validation, &detector, errors, request, status)
-                });
+        for set in &config.sets {
+            let problem = noted(groups::set_problem(&lang, set), &mut problems);
+            problems.extend(problem);
+        }
+        let mut translations = noted(groups::read(&lang, &config.sets), &mut problems);
+        app.instance(TextsInGroups(translations.values().map(serde_json::Map::len).sum()));
+        app.translations(groups::embedded(&translations));
+        for (locale, texts) in noted(files::read(&lang), &mut problems) {
+            translations.entry(locale).or_default().extend(texts);
         }
 
+        let (supported, locale_problems) = offered(&config, &default, &translations);
+        problems.extend(locale_problems);
+        let detector = Detector::new(&config, default, supported);
+
+        app.middleware().append(DetectLocale::new(detector.clone()));
         #[cfg(feature = "minijinja")]
         app.views().minijinja(crate::view::register);
-
-        app.instance(translator);
+        #[cfg(feature = "inertia")]
+        app.instance(crate::inertia::PageTexts::new(
+            translations,
+            detector.supported(),
+            fallback,
+            config.translations_once,
+        ));
         app.instance(detector);
         app.instance(Problems(problems));
     }
 
     async fn boot(&self, app: &Container) -> laravel::Result<()> {
         let problems = app.resolve::<Problems>().await?;
-        if problems.0.is_empty() {
-            return Ok(());
+        if !problems.0.is_empty() {
+            return Err(laravel::abort_with(
+                500,
+                format!("the localization settings are invalid: {}", problems.0.join("; ")),
+            ));
         }
 
-        Err(laravel::abort_with(
-            500,
-            format!("the localization settings are invalid: {}", problems.0.join("; ")),
-        ))
+        let in_groups = app.resolve::<TextsInGroups>().await?.0;
+        if in_groups > 0 {
+            tracing::warn!(
+                "{in_groups} translations are still in groups, `lang/<locale>/<group>.json`, which \
+                 laravel-rust-localization stops reading in 1.0: move them to \
+                 `lang/<locale>.json` by their English text"
+            );
+        }
+
+        Ok(())
     }
 }
 
-/// The answer to invalid input with its messages translated: a JSON request gets its 422, and a browser form gets a
-/// redirect back with the errors and its input flashed. Anything else is left to the framework's own error page.
-fn translated_response(
-    validation: &ValidationTranslator,
-    detector: &Detector,
-    errors: &InvalidInput,
-    request: &Request,
-    status: StatusCode,
-) -> Option<Response> {
-    if status.is_server_error() {
-        return None;
-    }
-    // The locale the rest of the request used. Detecting it again from the request this renderer is given could
-    // differ: that request has already passed through the web group, which drops the plain locale cookie.
-    let locale = crate::current_locale().unwrap_or_else(|| detector.detect(request).locale);
-    let translated = validation.translate(errors, &locale);
+/// The locale that `variable` is set to. One that isn't a locale is a problem, and English stands in for it.
+fn named(variable: &str, tag: &str, problems: &mut Vec<String>) -> Locale {
+    Locale::parse(tag).unwrap_or_else(|_| {
+        problems.push(format!("{variable}={tag} is not a locale, such as `en` or `pt-BR`"));
+        Locale::english()
+    })
+}
 
-    if request.expects_json() {
-        // The summary is the locale's even when no message was recognized.
-        let errors = translated.as_ref().unwrap_or(errors);
-        let body = serde_json::json!({ "message": validation.summary(errors, &locale), "errors": errors });
-
-        return Some((status, Json(body)).into_response());
-    }
-    let translated = translated?;
-    if status != StatusCode::UNPROCESSABLE_ENTITY || request.session().is_err() {
-        return None;
-    }
-
-    Some(
-        Redirect::back()
-            .with_errors(&translated)
-            .with_input(request)
-            .into_response(),
-    )
+/// What was read, or nothing and a problem.
+fn noted<T: Default>(read: Result<T>, problems: &mut Vec<String>) -> T {
+    read.unwrap_or_else(|error| {
+        problems.push(error.to_string());
+        T::default()
+    })
 }
 
 /// Adds localization to an application.
@@ -274,109 +187,53 @@ mod tests {
         tags.iter().map(|tag| Locale::parse(tag).unwrap()).collect()
     }
 
-    fn settings(default: &str, listed: &[&str]) -> LocalizationConfig {
-        LocalizationConfig {
-            default_locale: Locale::parse(default).unwrap(),
+    fn offered_with(default: &str, listed: &[&str], files: &[&str]) -> (Vec<Locale>, Vec<String>) {
+        let config = LocalizationConfig {
             supported: locales(listed),
             ..LocalizationConfig::default()
-        }
-    }
+        };
+        let translated = locales(files)
+            .into_iter()
+            .map(|locale| (locale, serde_json::Map::new()))
+            .collect();
 
-    fn folders(tags: &[&str]) -> BTreeSet<Locale> {
-        locales(tags).into_iter().collect()
+        offered(&config, &Locale::parse(default).unwrap(), &translated)
     }
 
     #[test]
-    fn without_a_list_the_folders_decide_and_the_default_is_always_offered() {
+    fn without_a_list_the_files_decide_and_the_default_is_always_offered() {
         assert_eq!(
-            offered(&settings("en", &[]), &folders(&["de", "en"])),
+            offered_with("en", &[], &["de", "en"]),
             (locales(&["de", "en"]), Vec::new())
         );
         assert_eq!(
-            offered(&settings("en", &[]), &folders(&["de"])),
+            offered_with("en", &[], &["de"]),
             (locales(&["en", "de"]), Vec::new()),
-            "the default stays even without its folder"
+            "the default stays even without its file"
         );
+        assert_eq!(offered_with("de", &[], &["de"]), (locales(&["de"]), Vec::new()));
     }
 
     #[test]
-    fn a_list_narrows_the_folders_down() {
+    fn a_list_narrows_the_files_down() {
         assert_eq!(
-            offered(&settings("en", &["en"]), &folders(&["de", "en"])),
+            offered_with("en", &["en"], &["de", "en"]),
             (locales(&["en"]), Vec::new())
         );
     }
 
     #[test]
-    fn a_listed_locale_without_translations_is_a_problem() {
-        let (_, problems) = offered(&settings("en", &["en", "fr"]), &folders(&["de", "en"]));
+    fn a_listed_locale_needs_a_file_unless_it_is_english() {
+        let (offered, problems) = offered_with("de", &["de", "en", "fr"], &["de"]);
 
-        assert_eq!(problems, ["APP_LOCALES lists `fr`, but `lang/fr` has no translations"]);
+        assert_eq!(offered, locales(&["de", "en", "fr"]));
+        assert_eq!(problems, ["APP_LOCALES lists `fr`, but there is no `lang/fr.json`"]);
     }
 
     #[test]
     fn a_list_without_the_default_is_a_problem() {
-        let (_, problems) = offered(&settings("de", &["en"]), &folders(&["de", "en"]));
+        let (_, problems) = offered_with("de", &["en"], &["de", "en"]);
 
         assert_eq!(problems, ["APP_LOCALE=de is missing from APP_LOCALES=en"]);
-    }
-
-    fn fixtures() -> PathBuf {
-        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures")
-    }
-
-    fn with_sets(sets: &[&str]) -> LocalizationConfig {
-        let mut config = LocalizationConfig {
-            lang_path: PathBuf::from("app-lang"),
-            ..LocalizationConfig::default()
-        };
-        for set in sets {
-            config.include(*set);
-        }
-
-        config
-    }
-
-    #[test]
-    fn an_included_set_adds_to_the_groups_under_their_own_keys() {
-        let built = build(&with_sets(&["notes"]), &fixtures()).unwrap();
-        let german = Locale::parse("de").unwrap();
-
-        assert!(built.problems.is_empty(), "{:?}", built.problems);
-        assert_eq!(built.translator.translate(&german, "messages.note", ()), "Notiz");
-        assert_eq!(built.translator.translate(&german, "messages.title", ()), "Kontakt");
-    }
-
-    #[test]
-    fn a_set_nobody_includes_stays_out() {
-        let built = build(&with_sets(&[]), &fixtures()).unwrap();
-
-        assert!(!built.translator.has(&Locale::english(), "messages.note"));
-        assert!(!built.translator.has(&Locale::english(), "notes.messages.note"));
-    }
-
-    #[test]
-    fn a_set_no_locale_has_is_a_problem() {
-        let built = build(&with_sets(&["notse"]), &fixtures()).unwrap();
-
-        assert_eq!(
-            built.problems,
-            [format!(
-                "the text set `notse` is included, but no `{}` has it",
-                fixtures().join("app-lang/<locale>/notse").display()
-            )]
-        );
-    }
-
-    #[test]
-    fn a_set_must_be_a_folder_name() {
-        for name in ["", "../lang", "notes/more", ".hidden"] {
-            let built = build(&with_sets(&[name]), &fixtures()).unwrap();
-
-            assert_eq!(
-                built.problems,
-                [format!("the text set `{name}` is not a folder name, such as `notes`")]
-            );
-        }
     }
 }

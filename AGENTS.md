@@ -1,14 +1,16 @@
 # laravel-rust-localization
 
-An open-source Laravel for Rust package: translations, locale detection and translated validation
-messages. The crate is meant to be read and reused by others, so it is held to library standards,
+An open-source Laravel for Rust package: which language a request gets, and what pages need to know about it. Laravel
+translates; nothing here does what `laravel::lang` can. The crate is meant to be read and reused by others, so it is held to library standards,
 not application standards.
 
 ## Layout
 
-- The crate is the repository root: `src/`, the bundled validation messages in `resources/lang/`,
-  tests of the public API in `tests/` (fixtures in `tests/fixtures/lang`), inner workings in the
+- The crate is the repository root: `src/`, the German translation of Laravel's own messages in `lang/`,
+  tests of the public API in `tests/` (applications in `tests/fixtures/`), inner workings in the
   modules' own tests.
+- `src/groups.rs` reads translation groups for applications from before 0.9, and goes in 1.0.
+- `js/` — what applications copy: the choice of a plural form in the browser, and the script that moves groups.
 - `.agents/skills/` — agent skills (see Skills below).
 
 ## Commands
@@ -55,7 +57,7 @@ When skills disagree, the Laravel for Rust skills win for anything the framework
 - Every new dependency is justified (license, maintenance, why the framework doesn't cover it);
   `cargo deny check` stays green.
 - No dead code, leftovers or comments that narrate the code; comments only for a non-obvious *why*.
-- Every bundled text exists in English and German.
+- `lang/de.json` has every message of the framework; a test compares it with `laravel lang:publish`.
 - Semver: anything public (types, functions, the Inertia props, configuration names) changes only
   in a new minor version while the crate is 0.x, with a `CHANGELOG.md` entry that says what an
   application does about it.

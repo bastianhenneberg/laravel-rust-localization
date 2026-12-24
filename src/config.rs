@@ -1,4 +1,3 @@
-use std::path::PathBuf;
 use std::str::FromStr;
 
 use laravel::config::{Env, Section};
@@ -24,11 +23,11 @@ pub enum Source {
 ///
 /// | Field | Variable | Default |
 /// | --- | --- | --- |
-/// | `default_locale` | `APP_LOCALE` | `en` |
-/// | `fallback_locale` | `APP_FALLBACK_LOCALE` | `en` |
-/// | `supported` | `APP_LOCALES`, such as `en,fr,pt-BR` | every locale in the translation directory |
-/// | `lang_path` | `LANG_PATH` | `lang` |
+/// | `supported` | `APP_LOCALES`, such as `en,fr,pt-BR` | every locale with a file in `lang` |
 /// | `sets` | none | no set |
+///
+/// The default locale and the one a missing translation falls back to are the framework's: `APP_LOCALE` and
+/// `APP_FALLBACK_LOCALE`.
 ///
 /// A variable that isn't a locale stops the application at startup, named among the framework's own
 /// problems. Set the rest in code with
@@ -40,21 +39,12 @@ pub enum Source {
 #[derive(Clone, Debug, Section)]
 #[non_exhaustive]
 pub struct LocalizationConfig {
-    /// The locale used when a request doesn't name a supported one.
-    #[env("APP_LOCALE", default = Locale::english())]
-    pub default_locale: Locale,
-    /// The locale tried last when a key is missing.
-    #[env("APP_FALLBACK_LOCALE", default = Locale::english())]
-    pub fallback_locale: Locale,
-    /// The locales the application offers, most preferred first. Empty means every locale in the
-    /// translation directory, such as `lang/de/`, plus the default. A list narrows them down: each
-    /// locale in it needs translations, and it has to include the default, or the application
-    /// refuses to start. With only one locale there is nothing to detect.
+    /// The locales the application offers, most preferred first. Empty means every locale with a file in `lang`, such
+    /// as `lang/de.json`, plus the default. A list narrows them down: each locale in it needs a file, except English,
+    /// the language of the texts in the code, and it has to include the default, or the application refuses to start.
+    /// With only one locale there is nothing to detect.
     #[env(with = supported_locales)]
     pub supported: Vec<Locale>,
-    /// The translation directory. A relative path is resolved against the application's base path.
-    #[env("LANG_PATH", default = "lang")]
-    pub lang_path: PathBuf,
     /// Where to look for a request's locale, in order. The default is the query parameter, the
     /// cookie, and the `Accept-Language` header.
     #[section(default = vec![Source::Query, Source::Cookie, Source::AcceptLanguage])]
@@ -65,17 +55,8 @@ pub struct LocalizationConfig {
     /// The cookie that keeps a locale [`remember_locale`](crate::remember_locale) chose. Defaults to `locale`.
     #[section(default = "locale")]
     pub cookie: String,
-    /// Whether to load the validation messages that ship with this package. Defaults to `true`.
-    #[section(default = true)]
-    pub bundled_validation: bool,
-    /// Whether to translate the framework's validation messages. Defaults to `true`.
-    #[section(default = true)]
-    pub translate_validation: bool,
-    /// English messages from your own validation rules, as `(rule name, template)`, so they can be
-    /// translated too. See [`add_validation_template`](Self::add_validation_template).
-    pub validation_templates: Vec<(String, String)>,
-    /// The text sets to load besides the translation directory's own files, in this order: each one
-    /// the groups in `<locale>/<set>/`, such as `lang/en/notes/app.json`. See [`include`](Self::include).
+    /// The text sets to load besides the [groups](crate#moving-from-groups) in `lang/<locale>/`, in this order: each
+    /// one the groups in `<locale>/<set>/`. See [`include`](Self::include).
     pub sets: Vec<String>,
     /// Whether [`inertia::shared`](crate::inertia::shared) sends the translations once for each locale and
     /// version of the texts, instead of on every visit. Defaults to `true`. Let the application's language
@@ -88,24 +69,13 @@ pub struct LocalizationConfig {
 }
 
 impl LocalizationConfig {
-    /// Loads the text set `set` as well: the groups in `lang/<locale>/<set>/`, under the same keys as
-    /// the groups in `lang/<locale>/`, so a set can add to any of them. A part of an application
-    /// that a build may leave out keeps its texts in a set, and names it only when it is built in:
-    /// a build without it then has none of its texts.
+    /// Loads the text set `set` as well: the groups in `lang/<locale>/<set>/`, under the same keys as the groups in
+    /// `lang/<locale>/`. For an application that still has [groups](crate#moving-from-groups); a module whose texts are
+    /// in the framework's form registers them itself, with `app.translations(laravel::embed!("lang/notes"))`.
     ///
-    /// A set that no locale has, or a name that isn't a plain folder name, stops the application at
-    /// startup. A locale without the set falls back as for any missing key. A locale with no texts
-    /// but a set's is offered once the set is included.
+    /// A set that no locale has, or a name that isn't a plain folder name, stops the application at startup.
     pub fn include(&mut self, set: impl Into<String>) -> &mut Self {
         self.sets.push(set.into());
-        self
-    }
-
-    /// Teaches the validation translator the English message of one of your own rules, such as
-    /// `"The :attribute field must not contain spaces."`. Put its translations under
-    /// `validation.<name>` in your language files.
-    pub fn add_validation_template(&mut self, name: impl Into<String>, english: impl Into<String>) -> &mut Self {
-        self.validation_templates.push((name.into(), english.into()));
         self
     }
 }

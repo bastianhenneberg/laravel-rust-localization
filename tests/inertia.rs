@@ -7,13 +7,13 @@ use laravel::http::{Next, middleware};
 use laravel::inertia::{self, Props};
 use laravel::prelude::*;
 use laravel::testing::prelude::*;
-use laravel_rust_localization::{Locale, LocalizationExt, Scope};
+use laravel_rust_localization::{Locale, LocalizationExt, PrefersLocale, switch_to_locale_of};
 
 struct HandleInertiaRequests;
 
 impl inertia::Middleware for HandleInertiaRequests {
-    fn share(&self, _request: &Request) -> impl Future<Output = laravel::Result<Props>> {
-        std::future::ready(Ok(laravel_rust_localization::inertia::shared(&["messages"])))
+    async fn share(&self, _request: &Request) -> laravel::Result<Props> {
+        laravel_rust_localization::inertia::shared().await
     }
 
     fn root_view(&self, page: &inertia::RootPage<'_>) -> laravel::Result<laravel::view::Html> {
@@ -26,8 +26,8 @@ impl inertia::Middleware for HandleInertiaRequests {
 
 fn configure() -> ApplicationBuilder {
     Application::configure()
-        .for_testing(env!("CARGO_MANIFEST_DIR"))
-        .with_envs([("APP_LOCALES", "en,de"), ("LANG_PATH", "tests/fixtures/app-lang")])
+        .for_testing(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/app"))
+        .with_envs([("APP_LOCALES", "en,de")])
         .with_middleware(|middleware, _| {
             middleware.web(|web| {
                 web.append(inertia::middleware(HandleInertiaRequests));
@@ -64,14 +64,19 @@ fn once_with_a_profile_language() -> Application {
         .create()
 }
 
+struct German;
+
+impl PrefersLocale for German {
+    fn preferred_locale(&self) -> Option<Locale> {
+        "de".parse().ok()
+    }
+}
+
 #[middleware]
 async fn profile_language(request: Request, next: Next) -> laravel::Result<Response> {
-    let Some(scope) = Scope::current() else {
-        return Ok(next.run(request).await);
-    };
-    let german = Locale::parse("de").unwrap();
+    switch_to_locale_of(&German).await?;
 
-    Ok(scope.with_locale(german).run(next.run(request)).await)
+    Ok(next.run(request).await)
 }
 
 fn visit(app: &Application, language: &str, has: Option<&str>) -> laravel::testing::TestRequest {
@@ -103,14 +108,14 @@ async fn turned_off_every_visit_carries_the_translations(app: Application) {
         .assert_ok()
         .json();
 
-    assert_eq!(page["props"]["translations"]["messages"]["title"], "Kontakt");
+    assert_eq!(page["props"]["translations"]["Contact"], "Kontakt");
     assert!(page.get("onceProps").is_none(), "{page}");
 }
 
 #[laravel::test(app = once)]
 async fn by_default_a_second_visit_comes_without_the_translations(app: Application) {
     let first = visit(&app, "en", None).await.assert_ok().json();
-    assert_eq!(first["props"]["translations"]["messages"]["title"], "Contact");
+    assert_eq!(first["props"]["translations"], serde_json::json!({}));
     let key = once_key(&first);
     assert!(key.starts_with("translations.en."), "{key}");
 
@@ -123,12 +128,9 @@ async fn by_default_a_second_visit_comes_without_the_translations(app: Applicati
 
 #[laravel::test(app = once)]
 async fn once_a_full_page_carries_the_translations(app: Application) {
-    let page = app.get("/").header("accept-language", "en").await.assert_ok().text();
+    let page = app.get("/").header("accept-language", "de").await.assert_ok().text();
 
-    assert!(
-        page.contains(r#""translations":{"messages":{"title":"Contact"}}"#),
-        "{page}"
-    );
+    assert!(page.contains(r#""translations":{"Contact":"Kontakt""#), "{page}");
 }
 
 #[laravel::test(app = once)]
@@ -137,7 +139,7 @@ async fn once_another_language_comes_at_once_under_its_own_key(app: Application)
 
     let german = visit(&app, "de", Some(&english)).await.assert_ok().json();
 
-    assert_eq!(german["props"]["translations"]["messages"]["title"], "Kontakt");
+    assert_eq!(german["props"]["translations"]["Contact"], "Kontakt");
     let key = once_key(&german);
     assert!(key.starts_with("translations.de."), "{key}");
     assert_ne!(key, english);
@@ -150,7 +152,7 @@ async fn once_a_client_with_other_texts_gets_the_current_ones(app: Application) 
         .assert_ok()
         .json();
 
-    assert_eq!(page["props"]["translations"]["messages"]["title"], "Contact");
+    assert_eq!(page["props"]["translations"], serde_json::json!({}));
 }
 
 #[laravel::test(app = once_with_a_profile_language)]
@@ -160,7 +162,7 @@ async fn once_holds_in_the_language_the_application_chooses(app: Application) {
         .assert_ok()
         .assert_header("content-language", "de")
         .json();
-    assert_eq!(first["props"]["translations"]["messages"]["title"], "Kontakt");
+    assert_eq!(first["props"]["translations"]["Contact"], "Kontakt");
     let key = once_key(&first);
     assert!(key.starts_with("translations.de."), "{key}");
 
@@ -189,6 +191,6 @@ async fn a_partial_reload_brings_the_translations_only_when_it_asks_for_them(app
     }
     let translations = reload(&app, "translations", Some(&key)).await.assert_ok().json();
 
-    assert_eq!(translations["props"]["translations"]["messages"]["title"], "Contact");
+    assert_eq!(translations["props"]["translations"], serde_json::json!({}));
     assert_eq!(once_key(&translations), key);
 }

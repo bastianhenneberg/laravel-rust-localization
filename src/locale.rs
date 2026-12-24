@@ -1,6 +1,8 @@
 use std::fmt;
 use std::str::FromStr;
 
+use laravel::context::Context;
+use laravel::lang;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::error::{LocalizationError, Result};
@@ -22,10 +24,6 @@ const MAX_TAG_LENGTH: usize = 64;
 /// assert_eq!(locale.tag(), "pt-BR");
 /// assert_eq!(locale.language(), "pt");
 /// assert_eq!(locale.region(), Some("BR"));
-///
-/// // The fallback chain, most specific first.
-/// let chain: Vec<_> = Locale::parse("zh-Hant-TW")?.chain().iter().map(Locale::tag).collect();
-/// assert_eq!(chain, ["zh-Hant-TW", "zh-Hant", "zh"]);
 /// # Ok::<_, laravel_rust_localization::LocalizationError>(())
 /// ```
 #[derive(Clone, PartialEq, Eq, Hash)]
@@ -60,22 +58,6 @@ impl Locale {
         }
 
         Ok(Self(locale))
-    }
-
-    /// The plural forms the language uses, as CLDR names them, `other` last: what a
-    /// [plural message](crate::Catalog#plural-messages) must give in this locale.
-    ///
-    /// ```
-    /// use laravel_rust_localization::Locale;
-    ///
-    /// assert_eq!(Locale::parse("de")?.plural_forms(), ["one", "other"]);
-    /// assert_eq!(Locale::parse("pl")?.plural_forms(), ["one", "few", "many", "other"]);
-    /// assert_eq!(Locale::parse("ja")?.plural_forms(), ["other"]);
-    /// # Ok::<_, laravel_rust_localization::LocalizationError>(())
-    /// ```
-    #[must_use]
-    pub fn plural_forms(&self) -> Vec<&'static str> {
-        crate::plural::forms_of(self)
     }
 
     pub(crate) const fn as_icu(&self) -> &icu_locale::Locale {
@@ -114,17 +96,8 @@ impl Locale {
 
     /// The locale with its most specific part removed: extensions first, then variants, then the
     /// region, then the script. `None` for a bare language such as `en`.
-    ///
-    /// ```
-    /// use laravel_rust_localization::Locale;
-    ///
-    /// let parent = Locale::parse("en-US")?.parent();
-    /// assert_eq!(parent.map(|locale| locale.tag()).as_deref(), Some("en"));
-    /// assert!(Locale::parse("en")?.parent().is_none());
-    /// # Ok::<_, laravel_rust_localization::LocalizationError>(())
-    /// ```
-    #[must_use]
-    pub fn parent(&self) -> Option<Self> {
+    #[cfg(feature = "inertia")]
+    fn parent(&self) -> Option<Self> {
         let mut parent = self.0.clone();
 
         if !parent.extensions.is_empty() {
@@ -143,20 +116,14 @@ impl Locale {
     }
 
     /// This locale followed by each of its parents, most specific first.
-    #[must_use]
-    pub fn chain(&self) -> Vec<Self> {
+    #[cfg(feature = "inertia")]
+    pub(crate) fn chain(&self) -> Vec<Self> {
         let mut chain = vec![self.clone()];
         while let Some(parent) = chain.last().and_then(Self::parent) {
             chain.push(parent);
         }
 
         chain
-    }
-
-    /// The same language with nothing else, such as `en` for `en-US`.
-    #[must_use]
-    pub fn language_only(&self) -> Self {
-        self.chain().pop().unwrap_or_else(|| self.clone())
     }
 
     /// Whether the language is written right to left, such as Arabic, Hebrew, Persian, and Urdu.
@@ -175,6 +142,12 @@ impl Locale {
         icu_locale::LocaleDirectionality::new_common().is_right_to_left(&self.0.id)
     }
 
+    /// The text direction for a page's `dir`: `rtl` or `ltr`.
+    #[cfg(any(feature = "inertia", feature = "minijinja"))]
+    pub(crate) fn dir(&self) -> &'static str {
+        if self.is_rtl() { "rtl" } else { "ltr" }
+    }
+
     /// The language, script, and region with the likely ones filled in, such as `zh-Hant-TW` for
     /// `zh-TW`, so `zh-TW` and `zh-Hant` are recognized as the same writing system.
     pub(crate) fn maximized(&self) -> icu_locale::LanguageIdentifier {
@@ -182,6 +155,17 @@ impl Locale {
         icu_locale::LocaleExpander::new_common().maximize(&mut id);
         id
     }
+}
+
+/// The current language, as `laravel::lang::locale()` has it: the visitor's in a request, and `APP_LOCALE` where
+/// nothing chose one. English outside the application.
+#[must_use]
+pub fn locale() -> Locale {
+    if Context::current().is_none() {
+        return Locale::english();
+    }
+
+    Locale::parse(&lang::locale()).unwrap_or_else(|_| Locale::english())
 }
 
 /// Locales sort by their normalized tag, so they work as keys of a sorted map or set.
@@ -310,6 +294,7 @@ mod tests {
         assert_eq!((plain.language(), plain.script(), plain.region()), ("en", None, None));
     }
 
+    #[cfg(feature = "inertia")]
     #[test]
     fn builds_the_fallback_chain_most_specific_first() {
         let chain = |text: &str| {
@@ -326,8 +311,6 @@ mod tests {
         assert_eq!(chain("zh-Hant-TW"), ["zh-Hant-TW", "zh-Hant", "zh"]);
         assert_eq!(chain("en-US-u-nu-arab"), ["en-US-u-nu-arab", "en-US", "en"]);
         assert_eq!(chain("ca-valencia"), ["ca-valencia", "ca"]);
-        assert_eq!(Locale::parse("pt-BR").unwrap().language_only().tag(), "pt");
-        assert_eq!(Locale::parse("en").unwrap().language_only().tag(), "en");
     }
 
     #[test]

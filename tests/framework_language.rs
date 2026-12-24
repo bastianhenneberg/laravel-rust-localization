@@ -6,7 +6,7 @@ use laravel::http::{Next, middleware};
 use laravel::lang;
 use laravel::prelude::*;
 use laravel::testing::prelude::*;
-use laravel_rust_localization::{Locale, LocalizationExt, PrefersLocale, Scope, in_locale_of};
+use laravel_rust_localization::{Locale, LocalizationExt, PrefersLocale, in_locale_of, number, switch_to_locale_of};
 
 #[laravel::input]
 #[validate(anyone)]
@@ -15,22 +15,27 @@ struct Contact {
     name: String,
 }
 
-/// Someone who chose German in their profile.
-struct German;
+/// Someone who chose a language in their profile.
+struct Reader(&'static str);
 
-impl PrefersLocale for German {
+impl PrefersLocale for Reader {
     fn preferred_locale(&self) -> Option<Locale> {
-        "de".parse().ok()
+        self.0.parse().ok()
     }
 }
 
-/// The rest of the request in the language of a profile, English, as an application's middleware does.
+const GERMAN: Reader = Reader("de");
+
+/// The rest of the request in the language of the profile the path names, as an application's middleware does.
 #[middleware]
-async fn in_the_profiles_language(request: Request, next: Next) -> Response {
-    match Scope::current() {
-        Some(scope) => scope.with_locale(Locale::english()).run(next.run(request)).await,
-        None => next.run(request).await,
-    }
+async fn in_the_profiles_language(request: Request, next: Next) -> laravel::Result<Response> {
+    let reader = match request.uri().path() {
+        "/profile/austrian-english" => Reader("en-AT"),
+        _ => Reader("fr"),
+    };
+    switch_to_locale_of(&reader).await?;
+
+    Ok(next.run(request).await)
 }
 
 fn dashboard() -> String {
@@ -45,7 +50,7 @@ async fn dashboard_after_a_pause() -> String {
 /// A German application, whose `lang/de.json` the framework reads itself.
 fn create() -> Application {
     Application::configure()
-        .for_testing(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/flat"))
+        .for_testing(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/app"))
         .with_envs([("APP_LOCALE", "de"), ("APP_LOCALES", "de,en")])
         .with_localization()
         .with_routing(|routing, _| {
@@ -53,23 +58,26 @@ fn create() -> Application {
                 route.get("/", async || dashboard());
                 route.post("/contact", async |Valid(contact): Valid<Contact>| contact.name);
                 route
-                    .get("/profile", async || dashboard())
+                    .get("/profile/{reader}", async || dashboard())
                     .middleware(in_the_profiles_language);
+                route.get("/notes", async || {
+                    lang::choice!(1234, ":count note", ":count notes", count = number(1234))
+                });
                 route.get("/mail", async || {
-                    let theirs = in_locale_of(&German, dashboard_after_a_pause()).await;
+                    let theirs = in_locale_of(&GERMAN, dashboard_after_a_pause()).await;
                     format!("{theirs}, then {}", dashboard())
                 });
                 route.get("/beside", async || {
                     let (theirs, ours) =
-                        tokio::join!(in_locale_of(&German, dashboard_after_a_pause()), async { dashboard() });
+                        tokio::join!(in_locale_of(&GERMAN, dashboard_after_a_pause()), async { dashboard() });
                     format!("{theirs} beside {ours}")
                 });
                 route.get("/panicked", async || {
-                    let failed = laravel::task::spawn(in_locale_of(&German, async { panic!("no mail today") })).await;
+                    let failed = laravel::task::spawn(in_locale_of(&GERMAN, async { panic!("no mail today") })).await;
                     format!("{}: {}", failed.is_ok(), dashboard())
                 });
                 route.get("/dropped", async || {
-                    let endless = in_locale_of(&German, std::future::pending::<()>());
+                    let endless = in_locale_of(&GERMAN, std::future::pending::<()>());
                     let ended = tokio::time::timeout(Duration::from_millis(5), endless).await;
                     format!("{}: {}", ended.is_ok(), dashboard())
                 });
@@ -92,7 +100,10 @@ async fn the_framework_speaks_the_visitors_language_not_the_default(app: Applica
 
 #[laravel::test(app = create)]
 async fn validation_messages_the_framework_translates_follow_the_visitor(app: Application) {
-    for (language, message) in [("en", "The name field is required."), ("de", "Bitte name angeben.")] {
+    for (language, message) in [
+        ("en", "The name field is required."),
+        ("de", "Das Feld name ist erforderlich."),
+    ] {
         app.post("/contact")
             .header("accept-language", language)
             .json(json!({ "name": "" }))
@@ -104,11 +115,30 @@ async fn validation_messages_the_framework_translates_follow_the_visitor(app: Ap
 
 #[laravel::test(app = create)]
 async fn a_language_the_application_switched_to_counts_for_the_framework_too(app: Application) {
-    app.get("/profile")
+    app.get("/profile/austrian-english")
         .header("accept-language", "de")
         .await
         .assert_see("Dashboard")
         .assert_header("content-language", "en");
+}
+
+#[laravel::test(app = create)]
+async fn a_language_the_application_doesnt_offer_leaves_the_request_as_it_is(app: Application) {
+    app.get("/profile/french")
+        .header("accept-language", "en")
+        .await
+        .assert_see("Dashboard")
+        .assert_header("content-language", "en");
+}
+
+#[laravel::test(app = create)]
+async fn a_count_is_written_as_the_language_writes_numbers(app: Application) {
+    for (language, notes) in [("en", "1,234 notes"), ("de", "1.234 Notizen")] {
+        app.get("/notes")
+            .header("accept-language", language)
+            .await
+            .assert_see(notes);
+    }
 }
 
 #[laravel::test(app = create)]

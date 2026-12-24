@@ -1,7 +1,7 @@
 # Laravel Rust Localization
 
-Translations, locale detection and translated validation messages for
-[Laravel for Rust](https://github.com/laravel/rust-framework) applications.
+The language of each visitor for [Laravel for Rust](https://github.com/laravel/rust-framework) applications: Laravel
+translates, this package decides into which language.
 
 This is a community package. It is not made, maintained or endorsed by Laravel.
 
@@ -12,24 +12,20 @@ This is a community package. It is not made, maintained or endorsed by Laravel.
 
 [Deutsch](README.de.md)
 
-- **A language per folder.** Each folder under `lang/` with translation files is a language your application offers;
-  the default, English or `APP_LOCALE`, always stays.
 - **Locale detection.** From `?lang=`, a cookie the visitor's choice set, or `Accept-Language`, with script-aware
   matching, so a Taiwanese browser gets Traditional Chinese, not Simplified.
-- **A fallback chain.** `de-AT` falls back to `de`, then to the fallback locale. A missing key returns the key; a
-  `Translator` you build yourself can take a handler instead.
-- **Plural messages** by the CLDR rules of each language, with `:count` written as the language writes numbers.
-- **Translated validation messages.** The framework's validation errors come out in the visitor's language. English
-  and German are bundled.
-- **Views and Inertia.** `t()`, `locale()` and `dir()` in MiniJinja templates, and translations shared with Inertia
-  pages.
-- **Bounded with untrusted input.** Locale tags, `Accept-Language` headers and translation files have limits.
+- **A choice that is kept**, for a browser with `remember_locale`, or in a user's profile with `switch_to_locale_of`.
+- **Only languages you offer.** Each `lang/<locale>.json` is one; the default, `APP_LOCALE`, always stays.
+- **Laravel's own messages in German**: validation errors, a failed login, the password reset and verification mails.
+- **Inertia and views.** Your translations, the locale and the text direction for Inertia pages, `locale()` and `dir()`
+  for MiniJinja templates, and numbers as each language writes them.
+- **Bounded with untrusted input.** Locale tags and `Accept-Language` headers have limits.
 
 No database.
 
 ## Quick start
 
-Laravel for Rust 0.5 · Rust 1.99. You need no database: translations live in files.
+Laravel for Rust 0.5 · Rust 1.99. You need no database.
 
 ```sh
 cargo add laravel-rust-localization
@@ -44,34 +40,30 @@ Application::configure()
     // ...
 ```
 
-A German text file, `lang/de/messages.json`:
+A German text file, `lang/de.json`, by the English text:
 
 ```json
-{ "welcome": "Willkommen", "greeting": "Hallo, :name!" }
+{ "Welcome": "Willkommen", "Hello, :name!": "Hallo, :name!" }
 ```
 
 ```rust
-use laravel_rust_localization::{trans, trans_with};
+use laravel::lang;
 
-let title = trans("messages.welcome");
-let greeting = trans_with("messages.greeting", [("name", user.name.as_str())]);
+let title = lang::get!("Welcome");
+let greeting = lang::get!("Hello, :name!", name = user.name);
 ```
 
-Inside a request, `trans` uses the visitor's language. The [guide on docs.rs](https://docs.rs/laravel-rust-localization)
-covers translation files, plural messages, detection, validation messages, views, Inertia and the configuration.
+A visitor whose browser asks for German now reads "Willkommen". The
+[guide on docs.rs](https://docs.rs/laravel-rust-localization) covers detection, a language in the user's profile,
+Inertia, views and the configuration; [Laravel's documentation](https://github.com/laravel/rust-framework/blob/0.x/docs/localization.md)
+covers translation files, placeholders and plural texts.
 
-## Laravel for Rust's own translations
-
-Laravel for Rust 0.5 brings [translations of its own](https://github.com/laravel/rust-framework/blob/0.x/docs/localization.md):
-one `lang/<locale>.json` per language keyed by the English text, `lang::get!` and `lang::choice!` with plural forms,
-a locale per request through `lang::set_locale`, and its own messages translated. It reads `lang/<locale>.json` itself
-when the application starts, so this package allows only texts and plural messages there; groups belong in
-`lang/<locale>/<group>.json`, which the framework leaves alone. The locale this package detects counts for both: it
-calls `lang::set_locale`, so `lang::get!` and Laravel's own messages and mails follow the visitor.
+Texts still in groups, `lang/<locale>/<group>.json`, as before 0.9? They keep working until 1.0:
+[UPGRADE.md](UPGRADE.md) says how to move them.
 
 This package started as a copy of [`laravel-localization`](https://github.com/RanaMoizHaider/laravel-localization)
 0.1.0 by Moiz Haider, under the MIT License, whose notice is kept in [LICENSE](LICENSE). It runs on `laravel-rust`
-0.5, leaves out translated routes and bundles validation messages in English and German only.
+0.5, leaves out translated routes, and since 0.9 leaves translating itself to Laravel.
 
 ## Status
 

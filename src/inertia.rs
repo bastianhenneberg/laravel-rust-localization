@@ -1,16 +1,19 @@
 //! Sharing the locale and translations with Inertia pages.
 
-use laravel::inertia::{IntoProp, Prop, Props};
+use std::collections::BTreeMap;
+use std::sync::Arc;
 
-use crate::scope::Scope;
+use laravel::inertia::{IntoProp, Prop, Props};
+use serde_json::{Map, Value};
+
+use crate::detect::Detector;
+use crate::files::Translations;
+use crate::locale::{Locale, locale};
 
 /// Props to share with every Inertia page: the locale, the fallback locale, the text direction, the
-/// supported locales, and the translations the page needs.
+/// supported locales, and the application's translations.
 ///
-/// Give the groups of translation keys to send, such as `["messages"]`: sending everything would put
-/// every translation in every page.
-///
-/// Call it from your `HandleInertiaRequests` middleware, which runs inside the locale middleware:
+/// Call it from your `HandleInertiaRequests` middleware:
 ///
 /// ```
 /// # use laravel::http::Request;
@@ -19,92 +22,192 @@ use crate::scope::Scope;
 /// # struct HandleInertiaRequests;
 /// impl inertia::Middleware for HandleInertiaRequests {
 ///     async fn share(&self, _request: &Request) -> laravel::Result<Props> {
-///         Ok(laravel_rust_localization::inertia::shared(&["messages", "nav"]))
+///         laravel_rust_localization::inertia::shared().await
 ///     }
 /// }
 /// ```
 ///
 /// The props are `locale`, `fallbackLocale`, `dir`, `locales`, `localeSwitcher` (whether there is more
-/// than one locale to choose), and `translations`: on every visit, or once for each locale and version of the texts
-/// with [`translations_once`](crate::LocalizationConfig::translations_once). Outside a request
-/// there is no locale, so the result is empty.
-#[must_use]
-pub fn shared(groups: &[&str]) -> Props {
-    let Some(scope) = Scope::current() else {
-        return Props::new();
-    };
-    let translator = scope.translator();
-    // The locales the application offers, not every locale that happens to have a translation: the
-    // bundled validation messages cover languages the application may not offer.
-    let locales: Vec<String> = scope.supported().map_or_else(
-        || translator.locales().iter().map(crate::Locale::tag).collect(),
-        |supported| supported.iter().map(crate::Locale::tag).collect(),
-    );
+/// than one locale to choose), and `translations`: the texts of the application's `lang` directory by their English
+/// text, on every visit, or once for each locale and version of the texts with
+/// [`translations_once`](crate::LocalizationConfig::translations_once).
+///
+/// # Errors
+///
+/// When the application doesn't have the package's provider.
+pub async fn shared() -> laravel::Result<Props> {
+    let detector = laravel::resolve::<Detector>().await?;
+    let pages = laravel::resolve::<PageTexts>().await?;
+    let locale = locale();
+    let locales: Vec<String> = detector.supported().iter().map(Locale::tag).collect();
 
-    laravel::inertia::props! {
-        locale => scope.locale().tag(),
-        fallbackLocale => translator.fallback_locale().tag(),
-        dir => if scope.locale().is_rtl() { "rtl" } else { "ltr" },
-        localeSwitcher => locales.len() > 1,
+    Ok(laravel::inertia::props! {
+        locale => locale.tag(),
+        fallbackLocale => pages.fallback.tag(),
+        dir => locale.dir(),
+        localeSwitcher => detector.offers_a_choice(),
         locales => locales,
-        translations => translations(&scope, groups),
+        translations => pages.prop(&locale),
+    })
+}
+
+/// The application's translations as its pages get them, ready for each locale it offers.
+#[derive(Debug)]
+pub(crate) struct PageTexts {
+    translations: Translations,
+    fallback: Locale,
+    offered: BTreeMap<Locale, Arc<Exported>>,
+    once: bool,
+}
+
+/// The texts of one locale, and a version that changes when they do.
+#[derive(Debug)]
+struct Exported {
+    texts: Value,
+    version: String,
+}
+
+impl PageTexts {
+    pub(crate) fn new(translations: Translations, offered: &[Locale], fallback: Locale, once: bool) -> Self {
+        let mut pages = Self {
+            translations,
+            fallback,
+            offered: BTreeMap::new(),
+            once,
+        };
+        pages.offered = offered
+            .iter()
+            .map(|locale| (locale.clone(), Arc::new(pages.export(locale))))
+            .collect();
+
+        pages
+    }
+
+    /// The translations of `locale`: once for each locale and version, under a key the client keeps them by, so a new
+    /// language or changed texts come at once.
+    fn prop(&self, locale: &Locale) -> Prop {
+        let exported = self
+            .offered
+            .get(locale)
+            .map_or_else(|| Arc::new(self.export(locale)), Arc::clone);
+        if !self.once {
+            return exported.texts.clone().into_prop();
+        }
+        let key = format!("translations.{}.{}", locale.tag(), exported.version);
+
+        laravel::inertia::once(async move || exported.texts.clone()).once_as(key)
+    }
+
+    /// Every text there is for `locale`, found as the framework does: in the locale, then in the broader ones it
+    /// belongs to, then the same for the fallback locale.
+    fn export(&self, locale: &Locale) -> Exported {
+        let mut texts = Map::new();
+        // Least specific first, so a more specific locale overwrites it.
+        for found_in in locale.chain().iter().chain(&self.fallback.chain()).rev() {
+            for (text, translation) in self.translations.get(found_in).into_iter().flatten() {
+                if is_translated(translation) {
+                    texts.insert(text.clone(), written_in(translation, found_in, locale));
+                }
+            }
+        }
+        let texts = Value::Object(texts);
+
+        Exported {
+            version: format!("{:016x}", fnv1a(texts.to_string().as_bytes())),
+            texts,
+        }
     }
 }
 
-/// The translations of the scope's locale in `groups`: with
-/// [`translations_once`](crate::LocalizationConfig::translations_once), once for each locale and version, under a key
-/// the client keeps them by, so a new language or changed texts come at once.
-fn translations(scope: &Scope, groups: &[&str]) -> Prop {
-    let exported = scope.translator().exported(scope.locale(), groups);
-    if !scope.translations_once() {
-        return exported.texts.clone().into_prop();
-    }
-    let key = format!("translations.{}.{}", scope.locale().tag(), exported.version);
+/// Whether there is a translation yet: `lang:publish` adds texts with an empty one to fill in.
+fn is_translated(translation: &Value) -> bool {
+    let text = translation.get("other").unwrap_or(translation);
 
-    laravel::inertia::once(async move || exported.texts.clone()).once_as(key)
+    text.as_str().is_some_and(|text| !text.is_empty())
+}
+
+/// `translation` for a page in `locale`. A plural text from another language names it under `@locale`, so the browser
+/// chooses its form by that language's rules, as the server does.
+fn written_in(translation: &Value, found_in: &Locale, locale: &Locale) -> Value {
+    let mut translation = translation.clone();
+    if found_in != locale
+        && let Value::Object(forms) = &mut translation
+    {
+        forms.insert("@locale".to_owned(), found_in.tag().into());
+    }
+
+    translation
+}
+
+/// FNV-1a, 64 bits: the same texts give the same number in every build and on every server, and it
+/// only tells versions apart, so it needs no cryptographic hash.
+fn fnv1a(bytes: &[u8]) -> u64 {
+    bytes.iter().fold(0xcbf2_9ce4_8422_2325, |hash, byte| {
+        (hash ^ u64::from(*byte)).wrapping_mul(0x0100_0000_01b3)
+    })
 }
 
 #[cfg(test)]
 mod tests {
+    use serde_json::json;
+
     use super::*;
-    use crate::{Catalog, Locale, Translator};
 
-    fn scope(tag: &str) -> Scope {
-        let mut catalog = Catalog::new();
-        catalog
-            .add_json(&Locale::parse("en").unwrap(), Some("messages"), r#"{"hi": "Hello"}"#)
-            .unwrap();
-        catalog
-            .add_json(&Locale::parse("fr").unwrap(), Some("messages"), r#"{"hi": "Bonjour"}"#)
-            .unwrap();
-
-        Scope::new(
-            Translator::builder().catalog(catalog).build(),
-            Locale::parse(tag).unwrap(),
-        )
+    fn locale(tag: &str) -> Locale {
+        Locale::parse(tag).unwrap()
     }
 
-    #[tokio::test]
-    async fn shares_the_locale_and_the_requested_translations() {
-        let props = scope("fr").run(async { shared(&["messages"]) }).await;
+    fn pages(files: &[(&str, Value)]) -> PageTexts {
+        let translations = files
+            .iter()
+            .map(|(tag, texts)| (locale(tag), texts.as_object().unwrap().clone()))
+            .collect();
 
-        let mut keys: Vec<_> = props.keys().collect();
-        keys.sort_unstable();
+        PageTexts::new(translations, &[], Locale::english(), true)
+    }
+
+    #[test]
+    fn a_region_gets_its_own_texts_then_its_languages_then_the_fallbacks() {
+        let pages = pages(&[
+            ("de", json!({ "January": "Januar", "Save": "Speichern" })),
+            ("de-AT", json!({ "January": "Jänner" })),
+            (
+                "en",
+                json!({ "Save": "Save it", ":count notes": { "one": "a note", "other": ":count notes" } }),
+            ),
+        ]);
+
         assert_eq!(
-            keys,
-            [
-                "dir",
-                "fallbackLocale",
-                "locale",
-                "localeSwitcher",
-                "locales",
-                "translations"
-            ]
+            pages.export(&locale("de-AT")).texts,
+            json!({
+                "January": "Jänner",
+                "Save": "Speichern",
+                ":count notes": { "@locale": "en", "one": "a note", "other": ":count notes" },
+            })
         );
     }
 
-    #[tokio::test]
-    async fn is_empty_outside_a_request() {
-        assert!(shared(&["messages"]).is_empty());
+    #[test]
+    fn a_text_without_a_translation_yet_stays_out() {
+        let pages = pages(&[
+            (
+                "de",
+                json!({ "Save": "", ":count notes": { "one": "", "other": "" }, "Home": "Start" }),
+            ),
+            ("en", json!({ "Save": "Save it" })),
+        ]);
+
+        assert_eq!(
+            pages.export(&locale("de")).texts,
+            json!({ "Save": "Save it", "Home": "Start" })
+        );
+    }
+
+    #[test]
+    fn the_version_follows_the_texts() {
+        let version = |text: &str| pages(&[("de", json!({ "Save": text }))]).export(&locale("de")).version;
+
+        assert_eq!(version("Speichern"), version("Speichern"));
+        assert_ne!(version("Speichern"), version("Sichern"));
     }
 }

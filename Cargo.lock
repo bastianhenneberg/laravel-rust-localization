@@ -2022,12 +2022,11 @@ dependencies = [
  "fixed_decimal",
  "icu_decimal",
  "icu_locale",
- "icu_plurals",
- "icu_provider",
  "laravel-rust",
  "serde",
  "serde_json",
  "tokio",
+ "tracing",
 ]
 
 [[package]]

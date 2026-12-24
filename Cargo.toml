@@ -3,53 +3,42 @@ name = "laravel-rust-localization"
 version = "0.8.1"
 edition = "2024"
 rust-version = "1.99"
-description = "Translations, locale detection and translated validation messages for Laravel for Rust applications. Community package, not by Laravel."
+description = "The language of each visitor for Laravel for Rust applications: detection, a kept choice, German base texts, Inertia props. Community package, not by Laravel."
 license = "MIT"
 repository = "https://github.com/bastianhenneberg/laravel-rust-localization"
 documentation = "https://docs.rs/laravel-rust-localization"
 readme = "README.md"
 keywords = ["laravel", "i18n", "localization", "translation", "locale"]
 categories = ["internationalization", "localization", "web-programming"]
-include = ["/src/**", "/resources/lang/**", "/Cargo.toml", "/README.md", "/docs/guide.md", "/docs/readme-examples.md", "/docs/doctests/**", "/LICENSE", "/CHANGELOG.md", "/UPGRADE.md"]
+include = ["/src/**", "/lang/**", "/Cargo.toml", "/README.md", "/docs/guide.md", "/docs/readme-examples.md", "/docs/doctests/**", "/LICENSE", "/CHANGELOG.md", "/UPGRADE.md"]
 
 [package.metadata.docs.rs]
 all-features = true
 
 [features]
 default = ["inertia", "minijinja"]
-# Shares the locale and the chosen translation groups with Inertia pages.
+# Shares the locale and the translations with Inertia pages.
 inertia = ["laravel-rust/inertia"]
-# Adds the `t`, `t_choice`, `locale` and `dir` functions to MiniJinja views.
+# Adds the `locale` and `dir` functions to MiniJinja views.
 minijinja = ["laravel-rust/minijinja"]
 
 [dependencies]
 # ICU4X's locales (Unicode-3.0), maintained by the Unicode Consortium: parses and normalizes BCP 47 language tags
 # (`de-de` is `de-DE`) as `Accept-Language` sends them; the framework has no language tags.
 icu_locale = "2"
-# ICU4X's plural rules (Unicode-3.0), from the same project: which CLDR plural form (`one`, `few`, `many`, ...) a
-# number takes in a language, as `Intl.PluralRules` decides in the browser. Writing the rules of every language
-# by hand is what Laravel's own table does, and it gets languages wrong; the framework has no plural rules.
-icu_plurals = "2"
-# ICU4X's decimal numbers (Unicode-3.0), which `icu_plurals` brings along: reads a count such as `1.50` with its
-# visible digits, which some languages' plural rules look at.
+# ICU4X's decimal numbers (Unicode-3.0), what `icu_decimal` formats: reads a number with the digits it shows.
 fixed_decimal = "0.7"
 # ICU4X's number formatting (Unicode-3.0), from the same project, with the same CLDR data the browser's
 # `Intl.NumberFormat` writes numbers by: `:count` as `1.234,5` in German and `1,234.5` in English. Its `alloc` feature
 # writes a number as a `String`.
 icu_decimal = { version = "2", features = ["alloc"] }
-# Already a dependency of the two above. Its `sync` feature makes their data shareable between threads, so the
-# translator, which every request shares, can keep the plural rules it built.
-icu_provider = { version = "2", default-features = false, features = ["sync"] }
 laravel-rust = { version = "0.5.0", default-features = false }
-# These three come with the framework already: serde to read and write a locale, serde_json to read the `lang/*.json`
-# files, tokio's task-local value for the language of the request being served.
+# These come with the framework already: serde to read and write a locale, serde_json to read the `lang/*.json` files,
+# tokio's task-local value for the choice a request wants kept, tracing for the reminder about groups at startup.
 serde = "1"
 serde_json = "1"
 tokio = { version = "1", default-features = false, features = ["rt"] }
-
-[package.metadata.cargo-shear]
-# Only there to switch on its `sync` feature; see the dependency's comment.
-ignored = ["icu_provider"]
+tracing = "0.1"
 
 [lints]
 workspace = true

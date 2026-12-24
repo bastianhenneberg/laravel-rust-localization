@@ -25,10 +25,10 @@ Application::configure()
 ```rust,no_run
 # include!(concat!(env!("CARGO_MANIFEST_DIR"), "/docs/doctests/user.rs"));
 # fn show(user: User) {
-use laravel_rust_localization::{trans, trans_with};
+use laravel::lang;
 
-let title = trans("messages.welcome");
-let greeting = trans_with("messages.greeting", [("name", user.name.as_str())]);
+let title = lang::get!("Welcome");
+let greeting = lang::get!("Hello, :name!", name = user.name);
 # }
 # fn main() {}
 ```

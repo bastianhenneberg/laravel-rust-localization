@@ -4,12 +4,11 @@ use std::sync::{Arc, Mutex};
 
 use laravel::cookie::{Cookie, SameSite};
 use laravel::http::{Middleware, Next, Request, Response};
+use laravel::lang;
 
 use crate::config::{LocalizationConfig, Source};
-use crate::locale::Locale;
+use crate::locale::{Locale, locale};
 use crate::negotiate::negotiate;
-use crate::scope::{Scope, noting_switches, set_framework_locale};
-use crate::translator::Translator;
 
 /// How a request's locale was chosen.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -40,21 +39,34 @@ pub struct Detector {
 }
 
 impl Detector {
-    /// A detector for a configuration and the locales that are supported. The default locale is
-    /// supported whether or not it is listed.
+    /// A detector for a configuration, the application's default locale and the locales that are supported. The default
+    /// is supported whether or not it is listed.
     #[must_use]
-    pub fn new(config: &LocalizationConfig, mut supported: Vec<Locale>) -> Self {
-        if !supported.contains(&config.default_locale) {
-            supported.push(config.default_locale.clone());
+    pub fn new(config: &LocalizationConfig, default: Locale, mut supported: Vec<Locale>) -> Self {
+        if !supported.contains(&default) {
+            supported.push(default.clone());
         }
 
         Self {
             supported: supported.into(),
-            default: config.default_locale.clone(),
+            default,
             sources: config.sources.clone(),
             query_parameter: config.query_parameter.clone(),
             cookie: config.cookie.clone(),
         }
+    }
+
+    /// The locale a request gets when nothing names a supported one.
+    #[must_use]
+    pub const fn default_locale(&self) -> &Locale {
+        &self.default
+    }
+
+    /// The supported locale that `locale` matches, such as `de` for `de-AT`, or `None` when the application doesn't
+    /// speak it.
+    #[must_use]
+    pub fn offered(&self, locale: &Locale) -> Option<Locale> {
+        negotiate(&locale.tag(), &self.supported)
     }
 
     /// The locales that can be chosen.
@@ -212,12 +224,11 @@ pub fn forget_locale() {
 
 /// Sets the locale of each request.
 ///
-/// It detects the locale with a [`Detector`], runs the rest of the request inside a [`Scope`] (so
-/// [`trans`](crate::trans) and [`locale`](crate::locale) work), sets the language of Laravel's own texts with
-/// `laravel::lang::set_locale`, and adds to the response:
+/// It detects the locale with a [`Detector`] and hands it to `laravel::lang::set_locale`, so `lang::get!`, Laravel's
+/// own messages, its mails and the jobs the request dispatches speak it, and adds to the response:
 ///
-/// - `Content-Language: <locale>`, or the locale a middleware of the application switched to with
-///   [`Scope::with_locale`];
+/// - `Content-Language: <locale>`, the one the request ended in: the detected one, or one the application switched to
+///   with [`switch_to_locale_of`](crate::switch_to_locale_of) or `lang::set_locale`;
 /// - `Vary: Accept-Language`, when the browser's header can decide the locale, so a cache doesn't
 ///   serve one language to everyone;
 /// - the cookie that keeps a locale, when the request chose one with [`remember_locale`] and its answer is no error.
@@ -226,44 +237,31 @@ pub fn forget_locale() {
 /// you, as global middleware.
 #[derive(Clone, Debug)]
 pub struct DetectLocale {
-    translator: Translator,
     detector: Arc<Detector>,
-    cookie: String,
-    translations_once: bool,
 }
 
 impl DetectLocale {
-    /// Middleware for a translator, detector, and configuration.
+    /// Middleware for a detector.
     #[must_use]
-    pub fn new(translator: Translator, detector: Detector, config: &LocalizationConfig) -> Self {
+    pub fn new(detector: Detector) -> Self {
         Self {
-            translator,
             detector: Arc::new(detector),
-            cookie: config.cookie.clone(),
-            translations_once: config.translations_once,
         }
     }
 }
 
 impl Middleware for DetectLocale {
     async fn handle(&self, request: Request, next: Next) -> laravel::Result<Response> {
-        let detected = self.detector.detect(&request);
-        let current_cookie = request.cookie(&self.cookie);
+        let cookie = &self.detector.cookie;
+        let current_cookie = request.cookie(cookie);
+        lang::set_locale(self.detector.detect(&request).locale.tag());
 
-        let scope = Scope::new(self.translator.clone(), detected.locale.clone())
-            .with_supported(Arc::clone(&self.detector.supported))
-            .sending_translations_once(self.translations_once);
-        // For the whole request, also for the errors rendered and the jobs dispatched on its way out.
-        set_framework_locale(&detected.locale.tag());
         let chosen = Arc::new(Mutex::new(None));
-        let (mut response, switched_to) =
-            noting_switches(CHOSEN.scope(Arc::clone(&chosen), scope.run_ours(next.run(request)))).await;
+        let mut response = CHOSEN.scope(Arc::clone(&chosen), next.run(request)).await;
 
-        // The locale the page is in: the one the application switched to, if it did. A handler that set its own
-        // `Content-Language` knows better still.
-        let tag = switched_to.unwrap_or(detected.locale).tag();
+        // A handler that set its own `Content-Language` knows better still.
         if !response.headers().contains_key("content-language")
-            && let Ok(value) = laravel::http::HeaderValue::from_str(&tag)
+            && let Ok(value) = laravel::http::HeaderValue::from_str(&locale().tag())
         {
             response.headers_mut().insert("content-language", value);
         }
@@ -291,11 +289,11 @@ impl Middleware for DetectLocale {
         let succeeded = !response.status().is_client_error() && !response.status().is_server_error();
         match chosen.lock().ok().and_then(|mut chosen| chosen.take()) {
             Some(Choice::Remember(locale)) if succeeded => {
-                if let Some(chosen) = negotiate(&locale.tag(), &self.detector.supported)
+                if let Some(chosen) = self.detector.offered(&locale)
                     && current_cookie.as_deref() != Some(chosen.tag().as_str())
                 {
                     response = response.with_cookie(
-                        Cookie::new(self.cookie.clone(), chosen.tag())
+                        Cookie::new(cookie.clone(), chosen.tag())
                             .forever()
                             .path("/")
                             .same_site(SameSite::Lax),
@@ -303,7 +301,7 @@ impl Middleware for DetectLocale {
                 }
             }
             Some(Choice::Forget) if succeeded && current_cookie.is_some() => {
-                response = response.without_cookie(Cookie::new(self.cookie.clone(), "").path("/"));
+                response = response.without_cookie(Cookie::new(cookie.clone(), "").path("/"));
             }
             _ => {}
         }
@@ -318,7 +316,7 @@ mod tests {
 
     fn detector(tags: &[&str]) -> Detector {
         let supported = tags.iter().map(|tag| Locale::parse(tag).unwrap()).collect();
-        Detector::new(&LocalizationConfig::default(), supported)
+        Detector::new(&LocalizationConfig::default(), Locale::english(), supported)
     }
 
     #[test]

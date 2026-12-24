@@ -23,8 +23,8 @@ async fn store(Valid(_): Valid<Contact>) -> laravel::Result<&'static str> {
 /// An application with localization in German and English, and a form that validates.
 fn configure() -> ApplicationBuilder {
     Application::configure()
-        .for_testing(env!("CARGO_MANIFEST_DIR"))
-        .with_envs([("APP_LOCALES", "en,de"), ("LANG_PATH", "tests/fixtures/app-lang")])
+        .for_testing(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/app"))
+        .with_envs([("APP_LOCALES", "en,de")])
         .with_localization()
         .with_routing(|routing, _| {
             routing.web(|route| {
@@ -104,7 +104,7 @@ fn create_with_sessions_elsewhere() -> Application {
 /// The same application without this package, to compare with what the framework does itself.
 fn without_localization() -> Application {
     Application::configure()
-        .for_testing(env!("CARGO_MANIFEST_DIR"))
+        .for_testing(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/app"))
         .with_routing(|routing, _| {
             routing.web(|route| {
                 route.get("/contact", async || "form");
@@ -171,23 +171,44 @@ async fn outside_a_request_the_locale_is_the_applications_default() {
 }
 
 #[test]
-fn a_variable_that_is_not_a_locale_stops_the_application() {
-    for (variable, value) in [
-        ("APP_LOCALE", "nope!"),
-        ("APP_FALLBACK_LOCALE", "nope!"),
-        ("APP_LOCALES", "en,nope!"),
+fn a_list_with_something_that_is_not_a_locale_stops_the_application() {
+    let error = configure()
+        .with_envs([("APP_LOCALES", "en,nope!")])
+        .try_create()
+        .expect_err("the application should not start")
+        .to_string();
+
+    assert!(error.contains("`APP_LOCALES` is set to `en,nope!`"), "{error}");
+}
+
+#[laravel::test]
+async fn settings_that_make_no_sense_stop_the_application() {
+    for (variable, value, problem) in [
+        ("APP_LOCALE", "nope!", "APP_LOCALE=nope! is not a locale"),
+        #[cfg(feature = "inertia")]
+        (
+            "APP_FALLBACK_LOCALE",
+            "nope!",
+            "APP_FALLBACK_LOCALE=nope! is not a locale",
+        ),
+        (
+            "APP_LOCALES",
+            "en,fr",
+            "APP_LOCALES lists `fr`, but there is no `lang/fr.json`",
+        ),
     ] {
-        let error = configure()
-            .with_envs([(variable, value)])
-            .try_create()
+        let app = configure().with_envs([(variable, value)]).create();
+
+        let error = app
+            .boot()
+            .await
             .expect_err("the application should not start")
             .to_string();
 
-        assert!(error.contains(&format!("`{variable}` is set to `{value}`")), "{error}");
+        assert!(error.contains(problem), "{error}");
     }
 }
 
-/// The package renders invalid input itself, to translate it; it must go back as the framework does.
 #[laravel::test(app = create)]
 async fn a_translated_form_goes_back_as_the_frameworks_own_does(app: Application) {
     let framework = without_localization();
@@ -250,8 +271,8 @@ async fn work_on_someones_behalf_runs_in_their_language(app: Application) {
 #[laravel::test]
 async fn settings_in_code_change_what_the_environment_set() {
     let app = Application::configure()
-        .for_testing(env!("CARGO_MANIFEST_DIR"))
-        .with_envs([("APP_LOCALES", "en,de"), ("LANG_PATH", "tests/fixtures/app-lang")])
+        .for_testing(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/app"))
+        .with_envs([("APP_LOCALES", "en,de")])
         .with_localization_config(|localization| localization.sources = Vec::new())
         .with_routing(|routing, _| {
             routing.web(|route| {
@@ -261,46 +282,6 @@ async fn settings_in_code_change_what_the_environment_set() {
         .create();
 
     app.get("/").header("accept-language", "de").await.assert_see("en");
-}
-
-#[laravel::test]
-async fn an_included_text_set_translates_as_the_files_around_it() {
-    let app = configure()
-        .with_localization_config(|localization| {
-            localization.include("notes");
-        })
-        .with_routing(|routing, _| {
-            routing.web(|route| {
-                route.get("/note", async || laravel_rust_localization::trans("messages.note"));
-            });
-        })
-        .create();
-
-    app.get("/note")
-        .header("accept-language", "de")
-        .await
-        .assert_see("Notiz");
-    app.get("/note")
-        .header("accept-language", "en")
-        .await
-        .assert_see("Note");
-}
-
-#[laravel::test]
-async fn an_included_text_set_no_locale_has_stops_the_application() {
-    let app = configure()
-        .with_localization_config(|localization| {
-            localization.include("notse");
-        })
-        .create();
-
-    let error = app
-        .boot()
-        .await
-        .expect_err("the application should not start")
-        .to_string();
-
-    assert!(error.contains("the text set `notse` is included"), "{error}");
 }
 
 // A link from elsewhere with `?lang=` changes the language of its own page, never the visitor's for good.

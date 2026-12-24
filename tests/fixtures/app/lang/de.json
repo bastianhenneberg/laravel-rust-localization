@@ -1,0 +1,5 @@
+{
+    "Contact": "Kontakt",
+    "Dashboard": "Übersicht",
+    ":count notes": { "one": ":count Notiz", "other": ":count Notizen" }
+}

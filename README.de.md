@@ -1,7 +1,7 @@
 # Laravel Rust Localization
 
-Übersetzungen, Spracherkennung und übersetzte Validierungsmeldungen für Anwendungen mit
-[Laravel for Rust](https://github.com/laravel/rust-framework).
+Die Sprache jedes Besuchers für Anwendungen mit [Laravel for Rust](https://github.com/laravel/rust-framework): Laravel
+übersetzt, dieses Paket entscheidet, in welche Sprache.
 
 Das ist ein Community-Paket. Laravel stellt es nicht her, pflegt es nicht und befürwortet es nicht.
 
@@ -12,23 +12,22 @@ Das ist ein Community-Paket. Laravel stellt es nicht her, pflegt es nicht und be
 
 [English](README.md)
 
-- **Eine Sprache je Ordner.** Jeder Ordner unter `lang/` mit Übersetzungsdateien ist eine Sprache, die deine
-  Anwendung anbietet; die Standardsprache, Englisch oder `APP_LOCALE`, bleibt immer.
 - **Spracherkennung.** Aus `?lang=`, einem Cookie, das die Wahl des Besuchers gesetzt hat, oder `Accept-Language`, mit
   Blick auf die Schrift: Ein taiwanischer Browser bekommt traditionelles Chinesisch, kein vereinfachtes.
-- **Eine Rückfallkette.** `de-AT` fällt auf `de` zurück, dann auf die Rückfallsprache. Ein fehlender Schlüssel liefert
-  den Schlüssel selbst; ein selbst gebauter `Translator` kann stattdessen eine Funktion bekommen.
-- **Pluralformen** nach den CLDR-Regeln jeder Sprache, mit `:count` so geschrieben, wie die Sprache Zahlen schreibt.
-- **Übersetzte Validierungsmeldungen.** Die Validierungsfehler des Frameworks erscheinen in der Sprache des
-  Besuchers. Englisch und Deutsch sind dabei.
-- **Views und Inertia.** `t()`, `locale()` und `dir()` in MiniJinja-Templates, und Übersetzungen für Inertia-Seiten.
-- **Begrenzt bei fremder Eingabe.** Sprach-Tags, `Accept-Language`-Header und Übersetzungsdateien haben Obergrenzen.
+- **Eine Wahl, die bleibt**: für einen Browser mit `remember_locale`, oder im Profil mit `switch_to_locale_of`.
+- **Nur Sprachen, die du anbietest.** Jede `lang/<locale>.json` ist eine; die Standardsprache, `APP_LOCALE`, bleibt
+  immer.
+- **Laravels eigene Meldungen auf Deutsch**: Validierungsfehler, eine gescheiterte Anmeldung, die Mails zum Zurücksetzen
+  des Passworts und zum Bestätigen der Adresse.
+- **Inertia und Views.** Deine Übersetzungen, die Sprache und die Schreibrichtung für Inertia-Seiten, `locale()` und
+  `dir()` für MiniJinja-Templates, und Zahlen so, wie jede Sprache sie schreibt.
+- **Begrenzt bei fremder Eingabe.** Sprach-Tags und `Accept-Language`-Header haben Obergrenzen.
 
 Keine Datenbank.
 
 ## Schnellstart
 
-Laravel for Rust 0.5 · Rust 1.99. Du brauchst keine Datenbank: Übersetzungen liegen in Dateien.
+Laravel for Rust 0.5 · Rust 1.99. Du brauchst keine Datenbank.
 
 ```sh
 cargo add laravel-rust-localization
@@ -43,36 +42,31 @@ Application::configure()
     // ...
 ```
 
-Eine deutsche Textdatei, `lang/de/messages.json`:
+Eine deutsche Textdatei, `lang/de.json`, mit dem englischen Text als Schlüssel:
 
 ```json
-{ "welcome": "Willkommen", "greeting": "Hallo, :name!" }
+{ "Welcome": "Willkommen", "Hello, :name!": "Hallo, :name!" }
 ```
 
 ```rust
-use laravel_rust_localization::{trans, trans_with};
+use laravel::lang;
 
-let title = trans("messages.welcome");
-let greeting = trans_with("messages.greeting", [("name", user.name.as_str())]);
+let title = lang::get!("Welcome");
+let greeting = lang::get!("Hello, :name!", name = user.name);
 ```
 
-In einer Anfrage nutzt `trans` die Sprache des Besuchers. Die
-[Anleitung auf docs.rs](https://docs.rs/laravel-rust-localization) (auf Englisch) behandelt Übersetzungsdateien,
-Pluralformen, Erkennung, Validierungsmeldungen, Views, Inertia und die Konfiguration.
+Ein Besucher, dessen Browser Deutsch wünscht, liest jetzt „Willkommen“. Die
+[Anleitung auf docs.rs](https://docs.rs/laravel-rust-localization) (auf Englisch) behandelt Erkennung, eine Sprache im
+Profil, Inertia, Views und die Konfiguration;
+[Laravels Dokumentation](https://github.com/laravel/rust-framework/blob/0.x/docs/localization.md) behandelt
+Übersetzungsdateien, Platzhalter und Pluralformen.
 
-## Die Übersetzungen von Laravel for Rust
-
-Laravel for Rust 0.5 bringt [eigene Übersetzungen](https://github.com/laravel/rust-framework/blob/0.x/docs/localization.md)
-mit: eine `lang/<locale>.json` je Sprache mit dem englischen Text als Schlüssel, `lang::get!` und `lang::choice!` mit
-Pluralformen, eine Sprache je Anfrage über `lang::set_locale` und die eigenen Meldungen übersetzt. Es liest
-`lang/<locale>.json` beim Start der Anwendung selbst, deshalb erlaubt dieses Paket dort nur Texte und Pluralformen;
-Gruppen gehören nach `lang/<locale>/<group>.json`, das das Framework nicht anfasst. Die Sprache, die dieses Paket
-erkennt, gilt für beide: Es ruft `lang::set_locale` auf, `lang::get!` und Laravels eigene Meldungen und Mails folgen
-also dem Besucher.
+Deine Texte liegen noch in Gruppen, `lang/<locale>/<group>.json`, wie vor 0.9? Sie gehen bis 1.0 weiter:
+[UPGRADE.de.md](UPGRADE.de.md) sagt, wie du sie umziehst.
 
 Dieses Paket begann als Kopie von [`laravel-localization`](https://github.com/RanaMoizHaider/laravel-localization)
 0.1.0 von Moiz Haider, unter der MIT-Lizenz, deren Hinweis in [LICENSE](LICENSE) erhalten ist. Es läuft auf
-`laravel-rust` 0.5, lässt übersetzte Routen weg und bringt Validierungsmeldungen nur auf Englisch und Deutsch mit.
+`laravel-rust` 0.5, lässt übersetzte Routen weg und überlässt das Übersetzen seit 0.9 Laravel selbst.
 
 ## Stand
 
