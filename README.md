@@ -18,7 +18,8 @@ This is a community package. It is not made, maintained or endorsed by Laravel.
 - **Only languages you offer.** Each `lang/<locale>.json` is one; the default, `APP_LOCALE`, always stays.
 - **Laravel's own messages in German**: validation errors, a failed login, the password reset and verification mails.
 - **Inertia and views.** Your translations, the locale and the text direction for Inertia pages, `locale()` and `dir()`
-  for MiniJinja templates, and numbers as each language writes them.
+  for MiniJinja templates, and numbers as each language writes them. Inertia pages get every text in `lang/`, so keep
+  out of it what a visitor must not read.
 - **Bounded with untrusted input.** Locale tags and `Accept-Language` headers have limits.
 
 No database.

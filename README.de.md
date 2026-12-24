@@ -20,7 +20,8 @@ Das ist ein Community-Paket. Laravel stellt es nicht her, pflegt es nicht und be
 - **Laravels eigene Meldungen auf Deutsch**: Validierungsfehler, eine gescheiterte Anmeldung, die Mails zum Zurücksetzen
   des Passworts und zum Bestätigen der Adresse.
 - **Inertia und Views.** Deine Übersetzungen, die Sprache und die Schreibrichtung für Inertia-Seiten, `locale()` und
-  `dir()` für MiniJinja-Templates, und Zahlen so, wie jede Sprache sie schreibt.
+  `dir()` für MiniJinja-Templates, und Zahlen so, wie jede Sprache sie schreibt. Inertia-Seiten bekommen jeden Text aus
+  `lang/`: Was ein Besucher nicht lesen darf, gehört nicht hinein.
 - **Begrenzt bei fremder Eingabe.** Sprach-Tags und `Accept-Language`-Header haben Obergrenzen.
 
 Keine Datenbank.
