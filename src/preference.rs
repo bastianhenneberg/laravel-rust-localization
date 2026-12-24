@@ -35,6 +35,9 @@ pub trait PrefersLocale {
 /// runs in the default locale. Outside a request it takes the translator from the container, so it
 /// works in a job or a console command too.
 ///
+/// Don't run several at the same time in tasks of their own (`laravel::task::spawn`): Laravel keeps one language for a
+/// whole request, so its own texts would come in the language of another one. `join!` and a job for each are right.
+///
 /// ```no_run
 /// # include!(concat!(env!("CARGO_MANIFEST_DIR"), "/docs/doctests/user.rs"));
 /// # use laravel::mail::{self, Mailable, Message};

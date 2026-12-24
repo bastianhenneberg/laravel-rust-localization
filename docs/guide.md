@@ -100,6 +100,10 @@ in_locale_of(&user, mail::to(&user.email).send(ResetPassword { url })).await?;
 A preference is matched against the locales you offer as `Accept-Language` is, so `de-AT` finds `de`; without one, or
 with one you don't offer, the default locale is used.
 
+To write to several people at once, use `join!` or dispatch a job for each, not `laravel::task::spawn`: Laravel keeps
+one language for a whole request, so tasks that run at the same time mix up the language of Laravel's own texts, also
+for the rest of the request. The texts of this package stay right.
+
 # 5. What only your application knows
 
 Your translation files under `lang/`, and the English messages of your own validation rules (see [Your own

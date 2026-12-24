@@ -159,7 +159,8 @@ impl Scope {
     /// in the scope's language too.
     ///
     /// A scope made by [`Scope::with_locale`] sets that language for the rest of the request, and any other scope for
-    /// `future` alone.
+    /// `future` alone. Tasks of one request that run scopes of several languages at the same time mix up the language
+    /// of Laravel's own texts, as [`in_locale_of`](crate::in_locale_of) says.
     pub async fn run<F: Future>(self, future: F) -> F::Output {
         let tag = self.locale.tag();
         let for_future_alone = if self.switched {
@@ -199,7 +200,9 @@ pub(crate) fn set_framework_locale(tag: &str) {
 /// the work around it alone.
 ///
 /// The framework keeps one language for a whole request, so `future` has its own only while it is polled: work that
-/// runs beside it, as in `join!`, never sees it, and a future dropped halfway leaves nothing behind.
+/// runs beside it in the same task, as in `join!`, never sees it, and a future that is dropped halfway or panics leaves
+/// nothing behind. A task of its own that runs at the same moment does see it, and two that set a language each mix
+/// them up; the framework has no public way to give a part of a request its own.
 async fn with_framework_locale<F: Future>(tag: Option<String>, future: F) -> F::Output {
     // Boxed, so the futures of nested scopes don't grow with each of them.
     let mut future = Box::pin(future);
@@ -208,15 +211,23 @@ async fn with_framework_locale<F: Future>(tag: Option<String>, future: F) -> F::
     };
 
     poll_fn(|context| {
-        let outer = lang::locale();
+        let _outer = RestoreLocale(lang::locale());
         lang::set_locale(mem::take(&mut inner));
         let polled = future.as_mut().poll(context);
         inner = lang::locale();
-        lang::set_locale(outer);
 
         polled
     })
     .await
+}
+
+/// Gives the framework its language back when dropped, so a panic in between doesn't leave another one behind.
+struct RestoreLocale(String);
+
+impl Drop for RestoreLocale {
+    fn drop(&mut self) {
+        lang::set_locale(mem::take(&mut self.0));
+    }
 }
 
 /// Runs `future`, and returns with its output the locale the last scope made by [`Scope::with_locale`] that ran

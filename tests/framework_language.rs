@@ -64,6 +64,10 @@ fn create() -> Application {
                         tokio::join!(in_locale_of(&German, dashboard_after_a_pause()), async { dashboard() });
                     format!("{theirs} beside {ours}")
                 });
+                route.get("/panicked", async || {
+                    let failed = laravel::task::spawn(in_locale_of(&German, async { panic!("no mail today") })).await;
+                    format!("{}: {}", failed.is_ok(), dashboard())
+                });
                 route.get("/dropped", async || {
                     let endless = in_locale_of(&German, std::future::pending::<()>());
                     let ended = tokio::time::timeout(Duration::from_millis(5), endless).await;
@@ -113,6 +117,7 @@ async fn work_on_someones_behalf_leaves_the_requests_language_alone(app: Applica
         ("/mail", "Übersicht, then Dashboard"),
         ("/beside", "Übersicht beside Dashboard"),
         ("/dropped", "false: Dashboard"),
+        ("/panicked", "false: Dashboard"),
     ] {
         app.get(path).header("accept-language", "en").await.assert_see(page);
     }
