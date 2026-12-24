@@ -4,6 +4,59 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
 [Semantic Versioning](https://semver.org/).
 
+## 0.9.0 – 2026-12-24
+
+Laravel for Rust translates now, and this package decides into which language: everything `laravel::lang` does itself is
+gone from here.
+
+### Upgrading
+
+The files of an application stay where they are and keep their keys; the calls change. In short: `trans("app.title")`
+becomes `lang::get!("app.title")`, `t` in a template `__`, `inertia::shared(&["app"])` becomes
+`inertia::shared().await?`, and a page reads `translations["app.title"]` instead of `translations.app.title`.
+[UPGRADE.md](UPGRADE.md) has every step. The package has no pages of its own, so there is no `ui` command to run; run
+`laravel wayfinder:generate` when the application types its shared props.
+
+### Added
+
+- Laravel's own messages in German, all of them: validation errors, a failed login, pagination links, the password reset
+  and verification mails. The application's `lang/de.json` wins over them.
+- `switch_to_locale_of(&user)`: the rest of the request in the language someone prefers, if the application offers it.
+- `number(n)`: a number as the current language writes it, for `lang::choice!`.
+- `Detector::offered` and `Detector::default_locale`.
+- `js/flatten-lang.mjs`: moves translation groups into `lang/<locale>.json`, by the English text.
+
+### Changed
+
+- Translation groups, `lang/<locale>/<group>.json`, are handed to `laravel::lang` under their dotted keys. A warning at
+  startup says how many texts are left in them; version 1.0 stops reading them.
+- `inertia::shared()` is async, takes no groups and shares all texts of the application's `lang` directory as one flat
+  map, by their key. Keep out of `lang` what a visitor must not read.
+- English needs no file to be listed in `APP_LOCALES`: it is the language of the texts in the code.
+- `locale()` is what `laravel::lang::locale()` says, so it follows `lang::set_locale`, and a job runs in the language of
+  the request that dispatched it.
+- The default and the fallback locale are the framework's `APP_LOCALE` and `APP_FALLBACK_LOCALE`. One that isn't a locale
+  stops the application at startup.
+- `DetectLocale::new` takes the `Detector` alone, and `Detector::new` the default locale as its second argument.
+
+### Removed
+
+- `trans`, `trans_with`, `trans_choice`, `Translator`, `Catalog`, `Params`, `Count` and the template functions `t` and
+  `t_choice`: `laravel::lang` and its `__` and `trans_choice` replace them.
+- `ValidationTranslator`, `add_validation_template`, `translate_validation` and `bundled_validation`: the framework
+  translates its validation messages.
+- `Scope` and `current_locale`: `switch_to_locale_of`, `in_locale_of` and `locale` replace them.
+- The settings `default_locale`, `fallback_locale` and `lang_path`, and the variable `LANG_PATH`: the directory is
+  `lang`.
+- `Locale::parent`, `chain`, `language_only` and `plural_forms`.
+- The dependencies `icu_plurals` and `icu_provider`.
+
+### Known limits
+
+- The limit of 0.8.1 counts for all texts now, as Laravel translates them all: several `in_locale_of` of one request that
+  run at the same time in tasks of their own (`laravel::task::spawn`) mix up their languages, also in the rest of the
+  request. `join!`, one after the other, and a job for each are right.
+
 ## 0.8.1 – 2026-12-24
 
 ### Fixed

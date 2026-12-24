@@ -2,6 +2,47 @@
 
 Deutsch: [UPGRADE.de.md](UPGRADE.de.md).
 
+## From 0.8 to 0.9
+
+Laravel for Rust translates now, with `laravel::lang`; this package decides into which language. Your translation files
+stay where they are: a group's text keeps its key, so most of the upgrade is search and replace.
+
+1. **Translate with `laravel::lang`.** With `use laravel::lang;`:
+
+   | Before | After |
+   | --- | --- |
+   | `trans("app.title")` | `lang::get!("app.title")` |
+   | `trans_with("app.hello", [("name", name)])` | `lang::get!("app.hello", name = name)` |
+   | `trans_choice("app.roles", n, ())` | `lang::choice!(n, "app.roles", "app.roles", count = number(n))` |
+   | `t("app.title")` in a template | `__("app.title")` |
+   | `t_choice("app.roles", n)` in a template | `trans_choice(n, "app.roles", "app.roles")` |
+
+   `number` is `laravel_rust_localization::number`; without it, `:count` is written as Rust writes it. `lang::get!` works
+   in jobs and commands too, and panics outside the application.
+2. **Wrap fixed texts in `invalid!` and `InvalidInput`.** Laravel translates its rules, `.message(…)` and
+   `field.reject(…)` itself, but not a text you put into the errors: write `invalid!(name => lang::get!("Taken."))`.
+   Before, this package recognized such a text afterwards.
+3. **Validation texts go by Laravel's English text**, not by the rule's name. The German ones come with this package. If
+   you worded one yourself, move it from `lang/de/validation.json` to `lang/de.json`:
+   `"required": "…"` becomes `"The :attribute field is required.": "…"`, and the field names under `attributes` go by
+   their label, `"first_name"` as `"first name"`. `add_validation_template`, `translate_validation` and
+   `bundled_validation` are gone.
+4. **A language in the profile.** `Scope` is gone. Implement `PrefersLocale` for the user, and in the middleware call
+   `switch_to_locale_of(&user).await?` before `next.run(request)`. For a task you spawn there is nothing to carry over:
+   `laravel::task::spawn` keeps the language.
+5. **Inertia.** `inertia::shared(&["app", "nav"])` becomes `inertia::shared().await?`. `translations` is flat now: the
+   page reads `translations['app.title']`, not `translations.app.title`, so the function that looks a key up becomes
+   `translations[key] ?? key`. **Every text in your `lang` directory now reaches the browser**, not only the groups you
+   named: move out what a visitor must not read before you upgrade.
+6. **Settings.** `default_locale` and `fallback_locale` are Laravel's `APP_LOCALE` and `APP_FALLBACK_LOCALE`. The
+   directory is always `lang`: `LANG_PATH` and `lang_path` are gone.
+7. **Your own wiring.** `DetectLocale::new` takes the `Detector` alone, and `Detector::new` the default locale as its
+   second argument. `Translator`, `Catalog`, `Params`, `Count`, `ValidationTranslator`, `current_locale` and
+   `Locale::{parent, chain, language_only, plural_forms}` have no successor here.
+
+Then move the texts at your own pace, before 1.0: see
+[Moving from groups](https://docs.rs/laravel-rust-localization/latest/laravel_rust_localization/#moving-from-groups).
+
 ## From 0.7 to 0.8
 
 Upgrade the application to laravel-rust 0.5 first, as its `docs/upgrade.md` describes, and raise this dependency to

@@ -1,6 +1,6 @@
 [package]
 name = "laravel-rust-localization"
-version = "0.8.1"
+version = "0.9.0"
 edition = "2024"
 rust-version = "1.99"
 description = "The language of each visitor for Laravel for Rust applications: detection, a kept choice, German base texts, Inertia props. Community package, not by Laravel."
