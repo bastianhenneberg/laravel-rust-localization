@@ -1,6 +1,11 @@
 //! The locale of the request being handled, and `trans` functions that use it.
 
+use std::future::poll_fn;
+use std::mem;
 use std::sync::{Arc, Mutex};
+
+use laravel::context::Context;
+use laravel::lang;
 
 use crate::config::LocalizationConfig;
 use crate::locale::Locale;
@@ -150,8 +155,25 @@ impl Scope {
         &self.locale
     }
 
-    /// Runs a future inside this scope.
+    /// Runs a future inside this scope, and Laravel's own texts, such as those of `lang::get!` and the mails it sends,
+    /// in the scope's language too.
+    ///
+    /// A scope made by [`Scope::with_locale`] sets that language for the rest of the request, and any other scope for
+    /// `future` alone.
     pub async fn run<F: Future>(self, future: F) -> F::Output {
+        let tag = self.locale.tag();
+        let for_future_alone = if self.switched {
+            set_framework_locale(&tag);
+            None
+        } else {
+            Some(tag)
+        };
+
+        with_framework_locale(for_future_alone, self.run_ours(future)).await
+    }
+
+    /// Runs a future inside this scope, whose language the framework has already.
+    pub(crate) async fn run_ours<F: Future>(self, future: F) -> F::Output {
         if self.switched {
             SWITCHED_TO
                 .try_with(|switched_to| {
@@ -163,6 +185,38 @@ impl Scope {
         }
         SCOPE.scope(self, future).await
     }
+}
+
+/// Makes `tag` the language of the framework's own texts for the rest of the request, command or job. Outside the
+/// application there is none to set.
+pub(crate) fn set_framework_locale(tag: &str) {
+    if Context::current().is_some() {
+        lang::set_locale(tag);
+    }
+}
+
+/// Runs `future` with `tag`, if there is one, as the language of the framework's own texts, and leaves the language of
+/// the work around it alone.
+///
+/// The framework keeps one language for a whole request, so `future` has its own only while it is polled: work that
+/// runs beside it, as in `join!`, never sees it, and a future dropped halfway leaves nothing behind.
+async fn with_framework_locale<F: Future>(tag: Option<String>, future: F) -> F::Output {
+    // Boxed, so the futures of nested scopes don't grow with each of them.
+    let mut future = Box::pin(future);
+    let Some(mut inner) = tag.filter(|_| Context::current().is_some()) else {
+        return future.await;
+    };
+
+    poll_fn(|context| {
+        let outer = lang::locale();
+        lang::set_locale(mem::take(&mut inner));
+        let polled = future.as_mut().poll(context);
+        inner = lang::locale();
+        lang::set_locale(outer);
+
+        polled
+    })
+    .await
 }
 
 /// Runs `future`, and returns with its output the locale the last scope made by [`Scope::with_locale`] that ran
@@ -190,7 +244,7 @@ pub fn locale() -> Locale {
 
 fn default_locale() -> Locale {
     // `laravel::config()` panics outside the application, so ask whether we are inside first.
-    if laravel::context::Context::current().is_none() {
+    if Context::current().is_none() {
         return Locale::english();
     }
     let config = laravel::config();

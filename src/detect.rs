@@ -8,7 +8,7 @@ use laravel::http::{Middleware, Next, Request, Response};
 use crate::config::{LocalizationConfig, Source};
 use crate::locale::Locale;
 use crate::negotiate::negotiate;
-use crate::scope::{Scope, noting_switches};
+use crate::scope::{Scope, noting_switches, set_framework_locale};
 use crate::translator::Translator;
 
 /// How a request's locale was chosen.
@@ -213,7 +213,8 @@ pub fn forget_locale() {
 /// Sets the locale of each request.
 ///
 /// It detects the locale with a [`Detector`], runs the rest of the request inside a [`Scope`] (so
-/// [`trans`](crate::trans) and [`locale`](crate::locale) work), and adds to the response:
+/// [`trans`](crate::trans) and [`locale`](crate::locale) work), sets the language of Laravel's own texts with
+/// `laravel::lang::set_locale`, and adds to the response:
 ///
 /// - `Content-Language: <locale>`, or the locale a middleware of the application switched to with
 ///   [`Scope::with_locale`];
@@ -252,9 +253,11 @@ impl Middleware for DetectLocale {
         let scope = Scope::new(self.translator.clone(), detected.locale.clone())
             .with_supported(Arc::clone(&self.detector.supported))
             .sending_translations_once(self.translations_once);
+        // For the whole request, also for the errors rendered and the jobs dispatched on its way out.
+        set_framework_locale(&detected.locale.tag());
         let chosen = Arc::new(Mutex::new(None));
         let (mut response, switched_to) =
-            noting_switches(CHOSEN.scope(Arc::clone(&chosen), scope.run(next.run(request)))).await;
+            noting_switches(CHOSEN.scope(Arc::clone(&chosen), scope.run_ours(next.run(request)))).await;
 
         // The locale the page is in: the one the application switched to, if it did. A handler that set its own
         // `Content-Language` knows better still.

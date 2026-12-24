@@ -67,8 +67,8 @@ mit: eine `lang/<locale>.json` je Sprache mit dem englischen Text als Schlüssel
 Pluralformen, eine Sprache je Anfrage über `lang::set_locale` und die eigenen Meldungen übersetzt. Es liest
 `lang/<locale>.json` beim Start der Anwendung selbst, deshalb erlaubt dieses Paket dort nur Texte und Pluralformen;
 Gruppen gehören nach `lang/<locale>/<group>.json`, das das Framework nicht anfasst. Die Sprache, die dieses Paket
-erkennt, ist seine eigene: Es ruft `lang::set_locale` nicht auf, `lang::get!` bleibt also bei `APP_LOCALE`, solange die
-Anwendung sie nicht setzt.
+erkennt, gilt für beide: Es ruft `lang::set_locale` auf, `lang::get!` und Laravels eigene Meldungen und Mails folgen
+also dem Besucher.
 
 Dieses Paket begann als Kopie von [`laravel-localization`](https://github.com/RanaMoizHaider/laravel-localization)
 0.1.0 von Moiz Haider, unter der MIT-Lizenz, deren Hinweis in [LICENSE](LICENSE) erhalten ist. Es läuft auf

@@ -66,8 +66,8 @@ Laravel for Rust 0.5 brings [translations of its own](https://github.com/laravel
 one `lang/<locale>.json` per language keyed by the English text, `lang::get!` and `lang::choice!` with plural forms,
 a locale per request through `lang::set_locale`, and its own messages translated. It reads `lang/<locale>.json` itself
 when the application starts, so this package allows only texts and plural messages there; groups belong in
-`lang/<locale>/<group>.json`, which the framework leaves alone. The locale this package detects is its own: it doesn't
-call `lang::set_locale`, so `lang::get!` keeps `APP_LOCALE` unless the application sets it.
+`lang/<locale>/<group>.json`, which the framework leaves alone. The locale this package detects counts for both: it
+calls `lang::set_locale`, so `lang::get!` and Laravel's own messages and mails follow the visitor.
 
 This package started as a copy of [`laravel-localization`](https://github.com/RanaMoizHaider/laravel-localization)
 0.1.0 by Moiz Haider, under the MIT License, whose notice is kept in [LICENSE](LICENSE). It runs on `laravel-rust`
