@@ -4,6 +4,22 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
 [Semantic Versioning](https://semver.org/).
 
+## 0.10.0 – 2026-12-26
+
+### Upgrading
+
+Remove `APP_FALLBACK_LOCALE` from the environment: its default, `en`, is the only value that works where English is
+offered. An application that sets another there no longer starts, and says so. [UPGRADE.md](UPGRADE.md) shows which
+settings are refused.
+
+### Changed
+
+- An application that offers English refuses to start when `APP_FALLBACK_LOCALE` names another language. The key of a
+  text is its English, so with `de` an English visitor read German wherever `lang/en.json` doesn't word a text itself,
+  on pages and in what the server says. An application that doesn't offer English may still fall back to its own
+  language.
+- An `APP_FALLBACK_LOCALE` that isn't a locale stops the application without the `inertia` feature too.
+
 ## 0.9.0 – 2026-12-24
 
 Laravel for Rust translates now, and this package decides into which language: everything `laravel::lang` does itself is

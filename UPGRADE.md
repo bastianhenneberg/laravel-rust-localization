@@ -2,6 +2,27 @@
 
 Deutsch: [UPGRADE.de.md](UPGRADE.de.md).
 
+## From 0.9 to 0.10
+
+An application that offers English no longer starts with a fallback in another language. Remove the setting from `.env`
+and from the server's environment before you deploy:
+
+| Before | After |
+| --- | --- |
+| `APP_FALLBACK_LOCALE=de`, with English among the languages | no `APP_FALLBACK_LOCALE`; its default is `en` |
+| `APP_FALLBACK_LOCALE=en` | works as before, and can go too |
+| `APP_FALLBACK_LOCALE=de`, without English, such as `APP_LOCALES=de,fr` | works as before |
+
+English is offered when it is in `APP_LOCALES`, or, without that list, when there is a `lang/en.json` or `APP_LOCALE` is
+`en`. The message at startup names the setting, its value and what to do:
+
+```text
+with APP_FALLBACK_LOCALE=de, English visitors would read that language: remove the setting, and a text without a translation stays English
+```
+
+The key of a text is its English, so `lang/en.json` leaves out what English says as the key does. Until now, English
+visitors read the fallback's translation of all of that.
+
 ## From 0.8 to 0.9
 
 Laravel for Rust translates now, with `laravel::lang`; this package decides into which language. Your translation files

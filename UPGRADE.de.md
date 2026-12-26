@@ -2,6 +2,27 @@
 
 English: [UPGRADE.md](UPGRADE.md).
 
+## Von 0.9 auf 0.10
+
+Eine Anwendung, die Englisch anbietet, startet nicht mehr mit einer anderen Rückfallsprache. Entferne die Einstellung
+vor dem Ausrollen aus der `.env` und aus der Umgebung des Servers:
+
+| Vorher | Nachher |
+| --- | --- |
+| `APP_FALLBACK_LOCALE=de`, mit Englisch unter den Sprachen | kein `APP_FALLBACK_LOCALE`; der Vorgabewert ist `en` |
+| `APP_FALLBACK_LOCALE=en` | geht wie bisher und kann auch weg |
+| `APP_FALLBACK_LOCALE=de`, ohne Englisch, etwa `APP_LOCALES=de,fr` | geht wie bisher |
+
+Englisch wird angeboten, wenn es in `APP_LOCALES` steht oder, ohne diese Liste, wenn es eine `lang/en.json` gibt oder
+`APP_LOCALE` auf `en` steht. Die Meldung beim Start nennt die Einstellung, ihren Wert und die Abhilfe:
+
+```text
+with APP_FALLBACK_LOCALE=de, English visitors would read that language: remove the setting, and a text without a translation stays English
+```
+
+Der Schlüssel eines Textes ist sein Englisch, also lässt `lang/en.json` weg, was Englisch genauso sagt wie der
+Schlüssel. Bisher lasen englische Besucher überall dort die Übersetzung der Rückfallsprache.
+
 ## Von 0.8 auf 0.9
 
 Laravel for Rust übersetzt jetzt selbst, mit `laravel::lang`; dieses Paket entscheidet, in welche Sprache. Deine
