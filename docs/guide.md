@@ -198,12 +198,23 @@ APP_LOCALES lists `fr`, but there is no `lang/fr.json`
 APP_LOCALE=de is missing from APP_LOCALES=en
 ```
 
-An application whose default isn't English offers English once it lists it, or has a `lang/en.json`. Leave
-`APP_FALLBACK_LOCALE` at `en` then: with `de`, an English visitor would get the German text of every translation.
+An application whose default isn't English offers English once it lists it, or has a `lang/en.json`.
 
 With a single locale there is nothing to choose. Every request gets it, whatever the query, the cookie or the browser
 say, the response doesn't vary by them, and the Inertia prop `localeSwitcher` is `false`, so pages hide their language
 switcher.
+
+## The fallback
+
+A text without a translation stays English, because its English is its key. So leave `APP_FALLBACK_LOCALE` out: its
+default is `en`. With `de`, an English visitor would get the German of every text that `lang/en.json` doesn't word
+otherwise, and an application that offers English refuses to start:
+
+```text
+with APP_FALLBACK_LOCALE=de, English visitors would read that language: remove the setting, and a text without a translation stays English
+```
+
+An application that doesn't offer English may fall back to a language of its own.
 
 ## Matching `Accept-Language`
 
@@ -373,8 +384,8 @@ Application::configure()
 | `sets` | none | none | The text sets to load with the [groups](#moving-from-groups); add one with `include`. |
 
 The default locale and the fallback are Laravel's own settings, `APP_LOCALE` and `APP_FALLBACK_LOCALE`. A value that
-isn't a locale, such as `APP_LOCALE=nope!`, or a translation file that can't be read **stops the application at
-startup** with a message that names the problem.
+isn't a locale, such as `APP_LOCALE=nope!`, a [fallback](#the-fallback) other than English where English is offered, or
+a translation file that can't be read **stops the application at startup** with a message that names the problem.
 
 # Errors
 

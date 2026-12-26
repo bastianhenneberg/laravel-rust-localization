@@ -185,11 +185,15 @@ fn a_list_with_something_that_is_not_a_locale_stops_the_application() {
 async fn settings_that_make_no_sense_stop_the_application() {
     for (variable, value, problem) in [
         ("APP_LOCALE", "nope!", "APP_LOCALE=nope! is not a locale"),
-        #[cfg(feature = "inertia")]
         (
             "APP_FALLBACK_LOCALE",
             "nope!",
             "APP_FALLBACK_LOCALE=nope! is not a locale",
+        ),
+        (
+            "APP_FALLBACK_LOCALE",
+            "de",
+            "with APP_FALLBACK_LOCALE=de, English visitors would read that language",
         ),
         (
             "APP_LOCALES",
@@ -207,6 +211,19 @@ async fn settings_that_make_no_sense_stop_the_application() {
 
         assert!(error.contains(problem), "{error}");
     }
+}
+
+#[laravel::test]
+async fn an_application_without_english_falls_back_to_the_language_it_likes() {
+    let app = configure()
+        .with_envs([
+            ("APP_LOCALE", "de"),
+            ("APP_LOCALES", "de"),
+            ("APP_FALLBACK_LOCALE", "de"),
+        ])
+        .create();
+
+    app.boot().await.expect("the application should start");
 }
 
 #[laravel::test(app = create)]

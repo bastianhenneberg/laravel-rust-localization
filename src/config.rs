@@ -27,7 +27,8 @@ pub enum Source {
 /// | `sets` | none | no set |
 ///
 /// The default locale and the one a missing translation falls back to are the framework's: `APP_LOCALE` and
-/// `APP_FALLBACK_LOCALE`.
+/// `APP_FALLBACK_LOCALE`. Leave the second one out: it is English, the language of the texts in the code, and an
+/// application that offers English refuses to start with another.
 ///
 /// A variable that isn't a locale stops the application at startup, named among the framework's own
 /// problems. Set the rest in code with

@@ -47,6 +47,22 @@ fn offered(config: &LocalizationConfig, default: &Locale, translated: &Translati
     (config.supported.clone(), problems)
 }
 
+/// What is wrong with falling back to a language other than English where English is offered.
+///
+/// The key of a text is its English, so `lang/en.json` leaves out what English says as the key does. All of that would
+/// count as missing, and an English visitor would read the fallback's translation.
+fn fallback_problem(fallback: &Locale, offered: &[Locale]) -> Option<String> {
+    let is_english = |locale: &Locale| locale.language() == "en";
+
+    (!is_english(fallback) && offered.iter().any(is_english)).then(|| {
+        format!(
+            "with APP_FALLBACK_LOCALE={}, English visitors would read that language: remove the setting, and a text \
+             without a translation stays English",
+            fallback.tag()
+        )
+    })
+}
+
 /// Registers locale detection, the German translation of Laravel's own messages, and what Inertia pages and views need
 /// to know about the language.
 ///
@@ -69,7 +85,6 @@ impl ServiceProvider for LocalizationServiceProvider {
         let lang = settings.base_path.join("lang");
         let mut problems = Vec::new();
         let default = named("APP_LOCALE", &settings.locale, &mut problems);
-        #[cfg(feature = "inertia")]
         let fallback = named("APP_FALLBACK_LOCALE", &settings.fallback_locale, &mut problems);
 
         app.translations(laravel::embed!("lang"));
@@ -87,6 +102,7 @@ impl ServiceProvider for LocalizationServiceProvider {
 
         let (supported, locale_problems) = offered(&config, &default, &translations);
         problems.extend(locale_problems);
+        problems.extend(fallback_problem(&fallback, &supported));
         let detector = Detector::new(&config, default, supported);
 
         app.middleware().append(DetectLocale::new(detector.clone()));
@@ -228,6 +244,19 @@ mod tests {
 
         assert_eq!(offered, locales(&["de", "en", "fr"]));
         assert_eq!(problems, ["APP_LOCALES lists `fr`, but there is no `lang/fr.json`"]);
+    }
+
+    #[test]
+    fn a_foreign_fallback_is_a_problem_only_where_english_is_offered() {
+        let is_problem = |fallback: &str, offered: &[&str]| {
+            fallback_problem(&Locale::parse(fallback).unwrap(), &locales(offered)).is_some()
+        };
+
+        assert!(is_problem("de", &["de", "en"]));
+        assert!(is_problem("de", &["de", "en-GB"]), "English of a region is English");
+        assert!(!is_problem("en", &["de", "en"]));
+        assert!(!is_problem("en-GB", &["de", "en"]));
+        assert!(!is_problem("de", &["de", "fr"]));
     }
 
     #[test]
