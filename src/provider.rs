@@ -122,10 +122,10 @@ impl ServiceProvider for LocalizationServiceProvider {
     async fn boot(&self, app: &Container) -> laravel::Result<()> {
         let problems = app.resolve::<Problems>().await?;
         if !problems.0.is_empty() {
-            return Err(laravel::abort_with(
-                500,
-                format!("the localization settings are invalid: {}", problems.0.join("; ")),
-            ));
+            return Err(laravel::Error::msg(format!(
+                "the localization settings are invalid: {}",
+                problems.0.join("; ")
+            )));
         }
 
         let in_groups = app.resolve::<TextsInGroups>().await?.0;
