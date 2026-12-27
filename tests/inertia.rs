@@ -194,3 +194,71 @@ async fn a_partial_reload_brings_the_translations_only_when_it_asks_for_them(app
     assert_eq!(translations["props"]["translations"], serde_json::json!({}));
     assert_eq!(once_key(&translations), key);
 }
+
+/// The framework looks a text up on the server, this package gathers the page's: both by the same chain of locales.
+#[laravel::test]
+async fn a_page_reads_each_text_from_the_language_the_server_does() {
+    let base = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join("fallback-chains");
+    let lang = base.join("lang");
+    let _ = std::fs::remove_dir_all(&base);
+    std::fs::create_dir_all(&lang).unwrap();
+    let files = [
+        "en", "en-001", "en-GB", "es-419", "es", "pt", "pt-PT", "zh", "zh-Hans", "zh-Hant", "zh-HK",
+    ];
+    let empty = [
+        "en-AU",
+        "es-MX",
+        "pt-AO",
+        "pt-BR",
+        "zh-CN",
+        "zh-Hans-CN",
+        "zh-Hant-TW",
+        "zh-TW",
+    ];
+    for file in files {
+        std::fs::write(
+            lang.join(format!("{file}.json")),
+            format!(r#"{{"Found in": "{file}"}}"#),
+        )
+        .unwrap();
+    }
+    for file in empty {
+        std::fs::write(lang.join(format!("{file}.json")), "{}").unwrap();
+    }
+    let app = Application::configure()
+        .for_testing(&base)
+        .with_middleware(|middleware, _| {
+            middleware.web(|web| {
+                web.append(inertia::middleware(HandleInertiaRequests));
+            });
+        })
+        .with_routing(|routing, _| {
+            routing.web(|route| {
+                route.get("/", async || {
+                    inertia::render("Home", inertia::props! { server => laravel::lang::get!("Found in") })
+                });
+            });
+        })
+        .with_localization()
+        .create();
+
+    for (locale, found_in) in [
+        ("en-AU", "en-001"),
+        ("es-MX", "es-419"),
+        ("pt-AO", "pt-PT"),
+        ("pt-BR", "pt"),
+        ("zh-CN", "zh"),
+        ("zh-Hans-CN", "zh-Hans"),
+        ("zh-Hant-TW", "zh-Hant"),
+        ("zh-HK", "zh-HK"),
+        ("zh-TW", "zh-Hant"),
+    ] {
+        let page = visit(&app, locale, None).await.json();
+        assert_eq!(page["props"]["locale"], locale);
+        assert_eq!(page["props"]["server"], found_in, "the server in {locale}");
+        assert_eq!(
+            page["props"]["translations"]["Found in"], found_in,
+            "the page in {locale}"
+        );
+    }
+}

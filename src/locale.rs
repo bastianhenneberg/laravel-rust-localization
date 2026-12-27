@@ -1,6 +1,8 @@
 use std::fmt;
 use std::str::FromStr;
 
+#[cfg(feature = "inertia")]
+use icu_locale::fallback::{LocaleFallbackConfig, LocaleFallbacker};
 use laravel::context::Context;
 use laravel::lang;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
@@ -94,25 +96,30 @@ impl Locale {
         self.0.to_string()
     }
 
-    /// The locale with its most specific part removed: extensions first, then variants, then the
-    /// region, then the script. `None` for a bare language such as `en`.
+    /// The next broader locale whose readers share this one's script, as Unicode gives it
+    /// ([UTS #35](https://www.unicode.org/reports/tr35/#Parent_Locales)) and as `laravel::lang` looks a text up: `pt`
+    /// for `pt-BR`, and `zh-Hant` for `zh-TW`, whose parent isn't `zh`, Simplified Chinese. `None` for a locale without
+    /// one, such as `en`.
     #[cfg(feature = "inertia")]
     fn parent(&self) -> Option<Self> {
-        let mut parent = self.0.clone();
-
-        if !parent.extensions.is_empty() {
-            parent.extensions = icu_locale::extensions::Extensions::default();
-        } else if !parent.id.variants.is_empty() {
-            parent.id.variants.clear();
-        } else if parent.id.region.is_some() {
-            parent.id.region = None;
-        } else if parent.id.script.is_some() {
-            parent.id.script = None;
-        } else {
-            return None;
+        let id = &self.0.id;
+        // Unicode leaves out a language's usual script, but `zh-Hans-CN` belongs to `zh-Hans` too.
+        if id.script.is_some() && id.region.is_some() {
+            return Some(Self((id.language, id.script, None).into()));
         }
 
-        Some(Self(parent))
+        let mut broader = LocaleFallbacker::new()
+            .for_config(LocaleFallbackConfig::default())
+            .fallback_for((&self.0).into());
+        while !broader.get().is_unknown() {
+            let parent = Self(broader.get().into_locale());
+            if parent != *self {
+                return Some(parent);
+            }
+            broader.step();
+        }
+
+        None
     }
 
     /// This locale followed by each of its parents, most specific first.
@@ -308,7 +315,10 @@ mod tests {
 
         assert_eq!(chain("en"), ["en"]);
         assert_eq!(chain("en-US"), ["en-US", "en"]);
-        assert_eq!(chain("zh-Hant-TW"), ["zh-Hant-TW", "zh-Hant", "zh"]);
+        assert_eq!(chain("pt-AO"), ["pt-AO", "pt-PT", "pt"]);
+        assert_eq!(chain("zh-TW"), ["zh-TW", "zh-Hant"], "never Simplified Chinese");
+        assert_eq!(chain("zh-Hant-TW"), ["zh-Hant-TW", "zh-Hant"]);
+        assert_eq!(chain("zh-Hans-CN"), ["zh-Hans-CN", "zh-Hans", "zh"]);
         assert_eq!(chain("en-US-u-nu-arab"), ["en-US-u-nu-arab", "en-US", "en"]);
         assert_eq!(chain("ca-valencia"), ["ca-valencia", "ca"]);
     }
