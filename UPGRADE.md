@@ -13,8 +13,10 @@ and from the server's environment before you deploy:
 | `APP_FALLBACK_LOCALE=en` | works as before, and can go too |
 | `APP_FALLBACK_LOCALE=de`, without English, such as `APP_LOCALES=de,fr` | works as before |
 
-English is offered when it is in `APP_LOCALES`, or, without that list, when there is a `lang/en.json` or `APP_LOCALE` is
-`en`. The message at startup names the setting, its value and what to do:
+English is offered when it is in `APP_LOCALES`, or, without that list, when it has texts, in `lang/en.json` or in groups
+in `lang/en/`, or `APP_LOCALE` is `en`. A regional English such as `en-GB` counts too.
+
+The message at startup names the setting, its value and what to do:
 
 ```text
 with APP_FALLBACK_LOCALE=de, English visitors would read that language: remove the setting, and a text without a translation stays English

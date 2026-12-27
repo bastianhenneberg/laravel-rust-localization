@@ -1,8 +1,9 @@
 //! Choosing a supported locale from an `Accept-Language` header.
 //!
-//! The framework's `request.preferred_locale()` does this too, but knows no writing systems: `zh-TW` doesn't find
-//! `zh-Hant`. Use it for the header once laravel/rust-framework#1399 is released. The query and the cookie need a
-//! public function there as well; until then they are matched here.
+//! The framework's `request.preferred_locale()` reads the header too, but answers another question: which of the
+//! languages with a file of their own fits best, and `APP_LOCALE` when none does. This package also has to know that
+//! nothing matched, to keep to `APP_LOCALES`, to leave out what `q=0` refuses, and to match the query and the cookie
+//! the same way.
 
 use crate::locale::Locale;
 

@@ -13,8 +13,10 @@ vor dem Ausrollen aus der `.env` und aus der Umgebung des Servers:
 | `APP_FALLBACK_LOCALE=en` | geht wie bisher und kann auch weg |
 | `APP_FALLBACK_LOCALE=de`, ohne Englisch, etwa `APP_LOCALES=de,fr` | geht wie bisher |
 
-Englisch wird angeboten, wenn es in `APP_LOCALES` steht oder, ohne diese Liste, wenn es eine `lang/en.json` gibt oder
-`APP_LOCALE` auf `en` steht. Die Meldung beim Start nennt die Einstellung, ihren Wert und die Abhilfe:
+Englisch wird angeboten, wenn es in `APP_LOCALES` steht oder, ohne diese Liste, wenn es Texte hat, in `lang/en.json`
+oder in Gruppen in `lang/en/`, oder `APP_LOCALE` auf `en` steht. Regionales Englisch wie `en-GB` zählt auch.
+
+Die Meldung beim Start nennt die Einstellung, ihren Wert und die Abhilfe:
 
 ```text
 with APP_FALLBACK_LOCALE=de, English visitors would read that language: remove the setting, and a text without a translation stays English

@@ -1,7 +1,7 @@
 # Requirements
 
 - Rust 1.99 or newer
-- `laravel-rust` 0.5
+- `laravel-rust` 0.7
 - No database.
 
 | Feature | Default | What it does |
@@ -109,7 +109,8 @@ languages there are, and every request gets one of them.
 
 Laravel for Rust translates, and its [documentation](https://github.com/laravel/rust-framework/blob/0.x/docs/localization.md)
 says how: the English text is the key, `lang::get!` and `lang::choice!` look it up in `lang/<locale>.json`, and
-templates have `__` and `trans_choice`. This package adds what is missing around that:
+templates have `__` and `trans_choice`. The two macros and `lang::locale` panic outside the application, such as in a
+plain unit test; `locale()` of this package is English there. This package adds what is missing around that:
 
 - **The language of the request**, so all of these speak it. See [Locale detection](#locale-detection).
 - **German for Laravel's own messages**: validation errors, a failed login, pagination links, the password reset and
@@ -198,7 +199,8 @@ APP_LOCALES lists `fr`, but there is no `lang/fr.json`
 APP_LOCALE=de is missing from APP_LOCALES=en
 ```
 
-An application whose default isn't English offers English once it lists it, or has a `lang/en.json`.
+An application whose default isn't English offers English once it lists it, or, without a list, once it has texts for it,
+in `lang/en.json` or in [groups](#moving-from-groups) in `lang/en/`.
 
 With a single locale there is nothing to choose. Every request gets it, whatever the query, the cookie or the browser
 say, the response doesn't vary by them, and the Inertia prop `localeSwitcher` is `false`, so pages hide their language
@@ -215,6 +217,10 @@ with APP_FALLBACK_LOCALE=de, English visitors would read that language: remove t
 ```
 
 An application that doesn't offer English may fall back to a language of its own.
+
+Before the fallback, a text is looked up in the broader languages its readers share a script with, on the server and in
+the pages alike: `de-AT` reads `lang/de.json`, `pt-AO` first `lang/pt-PT.json`, then `lang/pt.json`. `zh-TW` and `zh-HK`
+read `lang/zh-Hant.json` and never `lang/zh.json`, which is Simplified Chinese.
 
 ## Matching `Accept-Language`
 
