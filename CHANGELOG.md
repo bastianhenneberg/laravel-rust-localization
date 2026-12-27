@@ -4,6 +4,41 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
 [Semantic Versioning](https://semver.org/).
 
+## 0.11.0 – 2026-12-27
+
+The package runs on `laravel-rust` 0.7.
+
+### Added
+
+- German for the four messages laravel-rust 0.6 and 0.7 added: a wrong password, a wrong two-factor code, an expired
+  login, and too many attempts.
+
+### Fixed
+
+- The pages read a text from the same languages as the server. The framework looks a text up by Unicode's parent
+  locales since 0.6, and the pages still cut the parts off a locale: `zh-TW` read Simplified Chinese from `lang/zh.json`
+  on a page and `lang/zh-Hant.json` in what the server said, and `pt-AO` left out `lang/pt-PT.json`.
+
+### Changed
+
+- Invalid settings stop the application with a plain error, no longer with one that carries an HTTP status. The message
+  is the same.
+
+### Documentation
+
+- UPGRADE and the guide say when English counts as offered: texts in groups in `lang/en/` and a regional English such as
+  `en-GB` do too.
+- The guide says that `lang::get!` panics outside the application, and in which languages a text is looked up.
+
+### Upgrading
+
+This release requires laravel-rust 0.7: upgrade the application first, as its `docs/upgrade.md` describes, and raise this
+dependency to `0.11` in the same step. An application with visitors from Taiwan or Hong Kong needs a
+`lang/zh-Hant.json`; [UPGRADE.md](UPGRADE.md) has the details.
+
+The package has no tables, no routes and no `:ui` command, so no table and no route parameter gets another name, and
+`laravel wayfinder:generate` changes nothing for it.
+
 ## 0.10.0 – 2026-12-26
 
 ### Upgrading

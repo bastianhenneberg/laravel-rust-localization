@@ -2,6 +2,19 @@
 
 Deutsch: [UPGRADE.de.md](UPGRADE.de.md).
 
+## From 0.10 to 0.11
+
+Upgrade the application to laravel-rust 0.7 first, as its `docs/upgrade.md` describes, and raise this dependency to
+`0.11` in the same step: an application on laravel-rust 0.7 can't use a package built for 0.5.
+
+- **Traditional Chinese.** `zh-TW` and `zh-HK` read `lang/zh-Hant.json`, no longer `lang/zh.json`, on the pages as well
+  as on the server. Without that file, those visitors get the fallback, so add it if you have any.
+- **Regions with a common parent.** The pages now read `lang/pt-PT.json` for `pt-AO`, `lang/es-419.json` for `es-MX` and
+  `lang/en-001.json` for `en-GB`, before `pt`, `es` and `en`. Nothing changes without such a file.
+- **German messages of your own.** If your `lang/de.json` already words one of the four new messages, yours still wins.
+
+Nothing else changes: the package has no tables, no routes and no `:ui` command.
+
 ## From 0.9 to 0.10
 
 An application that offers English no longer starts with a fallback in another language. Remove the setting from `.env`

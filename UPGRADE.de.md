@@ -2,6 +2,22 @@
 
 English: [UPGRADE.md](UPGRADE.md).
 
+## Von 0.10 auf 0.11
+
+Hebe die Anwendung zuerst auf laravel-rust 0.7, wie dessen `docs/upgrade.md` es beschreibt, und diese Abhängigkeit im
+selben Schritt auf `0.11`: Eine Anwendung auf laravel-rust 0.7 kann kein Paket für 0.5 nutzen.
+
+- **Traditionelles Chinesisch.** `zh-TW` und `zh-HK` lesen `lang/zh-Hant.json` und nicht mehr `lang/zh.json`, auf den
+  Seiten wie auf dem Server. Ohne diese Datei bekommen diese Besucher die Rückfallsprache; lege sie an, wenn du solche
+  Besucher hast.
+- **Regionen mit gemeinsamer Oberform.** Die Seiten lesen jetzt für `pt-AO` zuerst `lang/pt-PT.json`, für `es-MX`
+  `lang/es-419.json` und für `en-GB` `lang/en-001.json`, erst danach `pt`, `es` und `en`. Ohne eine solche Datei ändert
+  sich nichts.
+- **Eigene deutsche Meldungen.** Steht eine der vier neuen Meldungen schon in deiner `lang/de.json`, gewinnt weiter
+  deine.
+
+Sonst ändert sich nichts: Das Paket hat keine Tabellen, keine Routen und keinen `:ui`-Befehl.
+
 ## Von 0.9 auf 0.10
 
 Eine Anwendung, die Englisch anbietet, startet nicht mehr mit einer anderen Rückfallsprache. Entferne die Einstellung
