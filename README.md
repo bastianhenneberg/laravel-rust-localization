@@ -26,7 +26,7 @@ No database.
 
 ## Quick start
 
-Laravel for Rust 0.5 · Rust 1.99. You need no database.
+Laravel for Rust 0.7 · Rust 1.99. You need no database.
 
 ```sh
 cargo add laravel-rust-localization
@@ -64,7 +64,7 @@ Texts still in groups, `lang/<locale>/<group>.json`, as before 0.9? They keep wo
 
 This package started as a copy of [`laravel-localization`](https://github.com/RanaMoizHaider/laravel-localization)
 0.1.0 by Moiz Haider, under the MIT License, whose notice is kept in [LICENSE](LICENSE). It runs on `laravel-rust`
-0.5, leaves out translated routes, and since 0.9 leaves translating itself to Laravel.
+0.7, leaves out translated routes, and since 0.9 leaves translating itself to Laravel.
 
 ## Status
 

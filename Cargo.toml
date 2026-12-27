@@ -24,7 +24,8 @@ minijinja = ["laravel-rust/minijinja"]
 
 [dependencies]
 # ICU4X's locales (Unicode-3.0), maintained by the Unicode Consortium: parses and normalizes BCP 47 language tags
-# (`de-de` is `de-DE`) as `Accept-Language` sends them; the framework has no language tags.
+# (`de-de` is `de-DE`) as `Accept-Language` sends them, and knows which locale another falls back to. The framework
+# uses it too, but hands out only strings.
 icu_locale = "2"
 # ICU4X's decimal numbers (Unicode-3.0), what `icu_decimal` formats: reads a number with the digits it shows.
 fixed_decimal = "0.7"
@@ -32,7 +33,7 @@ fixed_decimal = "0.7"
 # `Intl.NumberFormat` writes numbers by: `:count` as `1.234,5` in German and `1,234.5` in English. Its `alloc` feature
 # writes a number as a `String`.
 icu_decimal = { version = "2", features = ["alloc"] }
-laravel-rust = { version = "0.5.0", default-features = false }
+laravel-rust = { version = "0.7.0", default-features = false }
 # These come with the framework already: serde to read and write a locale, serde_json to read the `lang/*.json` files,
 # tokio's task-local value for the choice a request wants kept, tracing for the reminder about groups at startup.
 serde = "1"
@@ -47,7 +48,7 @@ workspace = true
 
 [dev-dependencies]
 # The README's examples have a user model, which needs the framework's models and a database driver for them.
-laravel-rust = { version = "0.5.0", default-features = false, features = ["database-postgres"] }
+laravel-rust = { version = "0.7.0", default-features = false, features = ["database-postgres"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "sync", "time"] }
 
 # Lint set of the Pragmatic Rust Guidelines (M-STATIC-VERIFICATION), plus the rules of AGENTS.md.
