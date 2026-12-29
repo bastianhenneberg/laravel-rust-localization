@@ -21,10 +21,11 @@ not application standards.
 - Format: `cargo fmt --all`
 - Docs: `RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --all-features --locked`
 - Package: `cargo package --locked` (builds the crate on its own, as crates.io will)
+- Features: `scripts/check-features.sh` lints the library with every combination of them, as CI's job Features does.
 - Dependencies: `cargo deny check`; `scripts/deny-like-ci.sh` runs it as CI does (needs Docker).
-- CI's Rust: `scripts/rust-like-ci.sh` runs the Rust and Core alone jobs with the Rust CI pins
-  (`.github/rust-version`), in Docker; a newer clippy finds more than an older one. Run it on a
-  clean checkout: `cargo package` refuses uncommitted changes.
+- CI's Rust: `scripts/rust-like-ci.sh` runs the Rust, Core alone and Features jobs with the Rust CI pins
+  (`.github/rust-version`), in Docker; a newer clippy finds more than an older one. Run it on a clean checkout: `cargo
+  package` refuses uncommitted changes.
 - Oldest framework: CI's `laravel-rust minimum` job lints and tests with the oldest laravel-rust
   `Cargo.toml` allows.
 

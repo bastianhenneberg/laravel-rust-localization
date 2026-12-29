@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# Runs the steps of CI's Rust, Core alone and Frontend jobs with the Rust they use: .github/rust-version, in Docker. The
-# local toolchain may be another one, and a newer clippy finds what an older one doesn't. `scripts/rust-like-ci.sh
-# 1.102.0` tries another version, as before raising .github/rust-version. The Rust comes from rustup on the image
-# rust:1, and the image with it is kept: Docker Hub may get the image of a release only days after it.
+# Runs the steps of CI's Rust, Core alone, Features and Frontend jobs with the Rust they use: .github/rust-version, in
+# Docker. The local toolchain may be another one, and a newer clippy finds what an older one doesn't.
+# `scripts/rust-like-ci.sh 1.102.0` tries another version, as before raising .github/rust-version. The Rust comes from
+# rustup on the image rust:1, and the image with it is kept: Docker Hub may get the image of a release only days after
+# it.
 #
 # Downloads and builds are kept in ~/.cache/laravel-rust-localization-ci/<version>, owned by you; delete the
 # folder to free the space.
@@ -37,6 +38,7 @@ docker run --rm --user "$(id -u):$(id -g)" \
         step cargo shear --deny-warnings --locked
         step cargo fmt --all --check
         step cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
+        step scripts/check-features.sh
         step cargo test --workspace --all-features --locked
         step cargo clippy --all-targets --no-default-features --locked -- -D warnings
         step cargo test --no-default-features --locked
