@@ -1,13 +1,22 @@
 #!/usr/bin/env bash
 # Lints the library with every combination of the features in Cargo.toml, warnings as errors: an application may pick
 # any, and an item used by one feature alone is unused, or missing, in a build without it. Only the library, as the
-# tests bring features of their own along. CI's job Features runs it, and so does scripts/rust-like-ci.sh.
+# tests bring features of their own along. The names come from `cargo metadata`, which reads Cargo.toml as Cargo does.
+# CI's job Features runs it, and so does scripts/rust-like-ci.sh.
 set -euo pipefail
 cd "$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
 
-mapfile -t features < <(sed -n '/^\[features\]/,/^\[/s/^\([a-z-]*\) = .*/\1/p' Cargo.toml | grep -vx default)
+names=$(cargo metadata --no-deps --format-version 1 | python3 -c '
+import json, os, sys
+manifest = os.path.join(os.getcwd(), "Cargo.toml")
+package = next(p for p in json.load(sys.stdin)["packages"] if p["manifest_path"] == manifest)
+features = [name for name in package["features"] if name != "default"]
+if not features:
+    sys.exit("Cargo.toml has no features to combine")
+print("\n".join(features))
+')
+mapfile -t features <<<"$names"
 combinations=$((1 << ${#features[@]}))
-((combinations > 1)) || { echo "Cargo.toml has no features to combine" >&2 && exit 1; }
 
 for ((combination = 0; combination < combinations; combination++)); do
     set=
